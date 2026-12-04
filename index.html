@@ -664,6 +664,26 @@ const DL={async save({filename,data}){
 }};
 $('share').hidden=false;
 const lib=(src,ok)=>new Promise((res,rej)=>{if(ok())return res();const s=document.createElement('script');s.src=src;s.onload=()=>ok()?res():rej(new Error('lib'));s.onerror=()=>rej(new Error('lib'));document.head.appendChild(s)});
+function holidayName(key){
+ const [y,m,d]=key.split('-').map(Number);
+ const a=y%19,b=Math.floor(y/100),c=y%100,dd=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-dd-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,mm=Math.floor((a+11*h+22*l)/451),em=Math.floor((h+l-7*mm+114)/31),ed=(h+l-7*mm+114)%31+1;
+ const easter=new Date(Date.UTC(y,em-1,ed)),move=n=>{const x=new Date(easter);x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+ const fixed={
+  [y+'-01-01']:'Confraternização Universal',
+  [y+'-04-21']:'Tiradentes / Aniversário de Brasília (DF)',
+  [y+'-05-01']:'Dia Mundial do Trabalho',
+  [y+'-09-07']:'Independência do Brasil',
+  [y+'-10-12']:'Nossa Senhora Aparecida',
+  [y+'-11-02']:'Finados',
+  [y+'-11-15']:'Proclamação da República',
+  [y+'-11-20']:'Dia da Consciência Negra',
+  [y+'-11-30']:'Dia do Evangélico (DF)',
+  [y+'-12-25']:'Natal'
+ };
+ fixed[move(-2)]='Paixão de Cristo';
+ fixed[move(60)]='Corpus Christi (DF)';
+ return fixed[key]||'';
+}
 function selectedMonth(){return $('competencia').value||dkey(Date.now()).slice(0,7)}
 function rows(){const days=byDay(),month=selectedMonth();return Object.keys(days).filter(k=>k.startsWith(month)).sort().map(k=>{const l=days[k],open=l.length%2===1,w=worked(l,false);return{l,open,w,date:new Date(l[0])}})}
 const totals=R=>({tot:R.reduce((s,r)=>s+r.w,0)});
@@ -672,7 +692,7 @@ async function xls(){
   await lib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',()=>window.XLSX);
   const R=rows(),n=Math.max(4,...R.map(r=>r.l.length)),T=totals(R),month=selectedMonth();
   const head=['Data','Dia',...Array.from({length:n},(_,i)=>label(i)),'Total (h)','Observação'];
-  const body=R.map(r=>[r.date.toLocaleDateString('pt-BR'),wd(r.date),...Array.from({length:n},(_,i)=>r.l[i]!==undefined?hm(r.l[i]):''),Math.round(r.w/60000)/1440,r.open?'Saída faltando':'']);
+  const body=R.map(r=>[r.date.toLocaleDateString('pt-BR'),wd(r.date),...Array.from({length:n},(_,i)=>r.l[i]!==undefined?hm(r.l[i]):''),Math.round(r.w/60000)/1440,[r.open?'Saída faltando':'',holidayName(r.key)].filter(Boolean).join(' · ')]);
   const ws=XLSX.utils.aoa_to_sheet([head,...body]);
   ws['!cols']=head.map(h=>({wch:Math.max(10,h.length+2)}));
   for(let i=0;i<R.length;i++){const c=ws[XLSX.utils.encode_cell({r:i+1,c:n+2})];if(c)c.z='[h]:mm'}
@@ -704,7 +724,7 @@ async function pdf(){
     const txt=pairs(r.l).replace(/ – /g,' - ').replace('…','--:--').replace(/ · /g,'   |   ');
     const reg=doc.splitTextToSize(txt,98),h=reg.length*5+3;
     if(y+h>284){doc.addPage();y=20;head()}
-    doc.text(r.date.toLocaleDateString('pt-BR')+' '+wd(r.date),14,y);
+    doc.text(r.date.toLocaleDateString('pt-BR')+' '+wd(r.date)+(holidayName(dkey(r.date.getTime()))?' · '+holidayName(dkey(r.date.getTime())):''),14,y);
     doc.text(reg,48,y);
     doc.text(dur(r.w),165,y);
     if(r.open)doc.text('em aberto',176,y);
