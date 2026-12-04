@@ -39,13 +39,13 @@ main{max-width:1180px;margin:26px auto;padding:0 18px 48px}.top{display:flex;jus
 .filters{padding:14px;display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:18px}.field{display:grid;gap:5px;color:var(--muted);font-size:12px;font-weight:700}input,select{border:1px solid var(--line);border-radius:8px;padding:9px 10px;color:var(--ink);background:#fff;min-width:145px}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.kpi{padding:16px}.kpi span{display:block;color:var(--muted);font-size:12px;font-weight:700}.kpi strong{display:block;color:var(--navy);font-size:25px;margin-top:3px}
 .columns{display:grid;grid-template-columns:1fr 1fr;gap:16px}.panel{padding:16px;min-width:0}.panel h2{font-size:16px;margin:0 0 12px;color:var(--navy)}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}th,td{text-align:left;padding:10px 9px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}td small{display:block;color:var(--muted)}.empty{color:var(--muted);padding:18px 4px}.photo{width:66px;height:54px;object-fit:cover;border-radius:7px;cursor:pointer}.pill{display:inline-block;padding:3px 8px;border-radius:20px;background:#edf3f7;color:var(--blue);font-size:11px;font-weight:750}
-#auth{max-width:420px;margin:9vh auto;background:#fff;padding:26px;border:1px solid var(--line);border-radius:16px}#auth h1{margin-bottom:6px}#auth form{display:grid;gap:12px;margin-top:18px}#auth input{width:100%}#msg{color:#a33;min-height:22px}.wide{grid-column:1/-1}.audit{margin-top:16px}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.section-head h2{margin:0}.actions{display:flex;gap:6px}.actions button{padding:6px 9px;font-size:12px}.danger{background:#fde9e7;color:#9f2d24;border:1px solid #f4c7c2}.modal-backdrop{position:fixed;inset:0;background:#102b4680;display:grid;place-items:center;padding:18px;z-index:20}.modal-backdrop[hidden]{display:none!important}.modal{width:min(440px,100%);background:#fff;border-radius:16px;padding:22px;box-shadow:0 18px 60px #102b4633}.modal h2{margin:0 0 16px;color:var(--navy)}.modal form{display:grid;gap:12px}.modal input,.modal select{width:100%}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+#boot{max-width:420px;margin:12vh auto;padding:22px;text-align:center;color:var(--muted)}#boot strong{display:block;color:var(--navy);font-size:16px;margin-bottom:5px}#auth{max-width:420px;margin:9vh auto;background:#fff;padding:26px;border:1px solid var(--line);border-radius:16px}#auth h1{margin-bottom:6px}#auth form{display:grid;gap:12px;margin-top:18px}#auth input{width:100%}#msg{color:#a33;min-height:22px}.wide{grid-column:1/-1}.audit{margin-top:16px}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.section-head h2{margin:0}.actions{display:flex;gap:6px}.actions button{padding:6px 9px;font-size:12px}.danger{background:#fde9e7;color:#9f2d24;border:1px solid #f4c7c2}.modal-backdrop{position:fixed;inset:0;background:#102b4680;display:grid;place-items:center;padding:18px;z-index:20}.modal-backdrop[hidden]{display:none!important}.modal{width:min(440px,100%);background:#fff;border-radius:16px;padding:22px;box-shadow:0 18px 60px #102b4633}.modal h2{margin:0 0 16px;color:var(--navy)}.modal form{display:grid;gap:12px}.modal input,.modal select{width:100%}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
 @media(max-width:800px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.columns{grid-template-columns:1fr}header{padding:15px 18px}}
 @media(max-width:420px){.grid{grid-template-columns:1fr 1fr}.kpi strong{font-size:21px}.filters>*{flex:1}.filters input,.filters select{width:100%;min-width:0}}
 </style>
 </head>
 <body>
-<section id="auth"><h1>Área administrativa</h1><p class="sub">Entre com sua conta de administrador Resgatécnica.</p>
+<section id="boot" aria-live="polite"><strong>Verificando acesso…</strong>Restaurando sua sessão com segurança.</section>\n<section id="auth" hidden><h1>Área administrativa</h1><p class="sub">Entre com sua conta de administrador Resgatécnica.</p>
 <form id="login"><label class="field">E-mail<input id="email" type="email" autocomplete="username" required></label><label class="field">Senha<input id="password" type="password" autocomplete="current-password" required></label><button id="loginBtn">Entrar</button><div id="msg" role="status"></div></form></section>
 <div id="app" hidden>
 <header><div class="brand">RESGATÉCNICA <small>Painel de gestão · Ponto</small></div><div><span id="who" style="margin-right:12px"></span><button class="secondary" id="back">Voltar ao ponto</button> <button id="logout">Sair</button></div></header>
@@ -260,8 +260,8 @@ async function start(session){
  try{
   const {data,error}=await sb.from("profiles").select("role").eq("user_id",session.user.id).single();
   if(error)throw error;
-  if(data?.role!=="admin"){$("app").hidden=true;$("auth").hidden=false;$("msg").textContent="Esta conta está conectada, mas não possui permissão para acessar o painel administrativo.";$("password").value="";return}
-  $("who").textContent=session.user.email||"Administrador";$("auth").hidden=true;$("app").hidden=false;await load();
+  if(data?.role!=="admin"){$("boot").hidden=true;$("app").hidden=true;$("auth").hidden=false;$("msg").textContent="Esta conta está conectada, mas não possui permissão para acessar o painel administrativo.";$("password").value="";return}
+  $("who").textContent=session.user.email||"Administrador";$("boot").hidden=true;$("auth").hidden=true;$("app").hidden=false;await load();
  }catch(e){
   console.error("Falha ao validar perfil administrativo:",e);
   $("app").hidden=true;$("auth").hidden=false;
@@ -293,8 +293,8 @@ const now=new Date();$("month").value=String(now.getMonth()+1);$("year").value=S
 (async()=>{
  for(let i=0;i<40&&!window.supabase?.createClient;i++)await new Promise(r=>setTimeout(r,250));
  if(!initSupabase()){showConnectionError();return}
- try{const {data,error}=await sb.auth.getSession();if(error)throw error;if(data.session)await start(data.session);else $("auth").hidden=false}
- catch(e){console.error("Falha ao restaurar sessão administrativa:",e);$("app").hidden=true;$("auth").hidden=false;$("msg").textContent="Não foi possível restaurar a sessão. Entre novamente."}
+ try{const {data,error}=await sb.auth.getSession();if(error)throw error;if(data.session)await start(data.session);else{$("boot").hidden=true;$("auth").hidden=false}}
+ catch(e){console.error("Falha ao restaurar sessão administrativa:",e);$("boot").hidden=true;$("app").hidden=true;$("auth").hidden=false;$("msg").textContent="Não foi possível restaurar a sessão. Entre novamente."}
 })();
 </script>
 </body></html>
