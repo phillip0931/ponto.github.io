@@ -170,42 +170,118 @@ function localDateKey(date){
 function saoPauloTime(date){return date.toLocaleTimeString("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit"})}
 function saoPauloDate(date,options){return date.toLocaleDateString("pt-BR",{...options,timeZone:"America/Sao_Paulo"})}
 function hoursLabel(ms){const mins=Math.round(Math.max(0,ms)/60000);return Math.floor(mins/60)+"h"+String(mins%60).padStart(2,"0")}
-function generateMonthlyReport(openForPrint){
+async function generateMonthlyReport(openForPrint){
  const userId=$("seller").value,person=users.find(u=>u.user_id===userId);
  if(!person){alert("Selecione um funcionário para gerar o espelho.");return}
  if(!window.jspdf||!window.jspdf.jsPDF){alert("Não foi possível carregar o gerador de PDF. Atualize a página e tente novamente.");return}
  const year=Number($("year").value),month=Number($("month").value),first=new Date(year,month-1,1),daysInMonth=new Date(year,month,0).getDate();
  const monthName=saoPauloDate(first,{month:"long",year:"numeric"});
  const selected=punches.filter(p=>p.user_id===userId).slice().sort((a,b)=>Date.parse(a.punched_at)-Date.parse(b.punched_at)),byDay={};
- selected.forEach(p=>{const d=new Date(p.punched_at),key=localDateKey(d);(byDay[key]||(byDay[key]=[])).push(d)});
- const selectedVisits=visits.filter(v=>v.user_id===userId&&localDateKey(new Date(v.started_at)).slice(0,7)===String(year)+"-"+String(month).padStart(2,"0"));
- const visitsByDay={};selectedVisits.forEach(v=>{const key=localDateKey(new Date(v.started_at));(visitsByDay[key]||(visitsByDay[key]=[])).push(v)});
- const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});let y=18,totalMs=0,daysWorked=0,incomplete=0;const left=14,right=196,bottom=282;
- function tableHead(){doc.setFont("helvetica","bold");doc.setFontSize(8);doc.text("DATA",left,y);doc.text("BATIDAS E VISITAS",48,y);doc.text("TOTAL",157,y);doc.text("OCORRÊNCIA",177,y);doc.line(left,y+2,right,y+2);y+=7;doc.setFont("helvetica","normal")}
- doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text("ESPELHO DE PONTO",left,y);y+=8;
- doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text("Empresa: Resgatécnica",left,y);y+=5;doc.text("Funcionário: "+(person.email||person.user_id),left,y);y+=5;doc.text("Competência: "+monthName,left,y);y+=5;doc.text("Gerado em: "+new Date().toLocaleString("pt-BR"),left,y);y+=9;tableHead();
- for(let day=1;day<=daysInMonth;day++){
-  const date=new Date(year,month-1,day),key=localDateKey(date),list=byDay[key]||[],dayVisits=(visitsByDay[key]||[]).slice().sort((a,b)=>Date.parse(a.started_at)-Date.parse(b.started_at));let worked=0;
-  for(let i=0;i+1<list.length;i+=2)worked+=list[i+1]-list[i];
-  totalMs+=worked;if(list.length)daysWorked++;const odd=list.length%2===1;if(odd)incomplete++;
-  const activity=[];
-  if(list.length)activity.push("Ponto: "+list.map(d=>saoPauloTime(d)).join(" | "));
-  dayVisits.forEach(v=>{
-   const arrival=saoPauloTime(new Date(v.started_at)),departure=v.ended_at?saoPauloTime(new Date(v.ended_at)):"em andamento";
-   let line="Visita: "+(v.client||"Cliente/local")+" — "+arrival+" às "+departure;
-   if(v.reason)line+=" | Motivo: "+v.reason;
-   if(v.notes)line+=" | Obs.: "+v.notes;
-   activity.push(line);
-  });
-  const lines=activity.length?activity.flatMap(line=>doc.splitTextToSize(line,103)):["—"];
-  const holiday=holidayName(key),occ=[holiday,odd?"Registro incompleto":(list.length?"":"Sem batidas"),dayVisits.length?dayVisits.length+" visita(s)":""].filter(Boolean).join(" · "),occLines=doc.splitTextToSize(occ,27),height=Math.max(8,lines.length*4+3,occLines.length*4+3);
-  if(y+height>bottom){doc.addPage();y=18;tableHead()}
-  doc.setFontSize(8);doc.text(saoPauloDate(date,{weekday:"short",day:"2-digit",month:"2-digit"}),left,y);doc.text(lines,48,y);doc.text(hoursLabel(worked),157,y);doc.text(occLines,177,y);y+=height;doc.setDrawColor(225,230,236);doc.line(left,y-2,right,y-2);
+ selected.forEach(p=>{const key=localDateKey(new Date(p.punched_at));(byDay[key]||(byDay[key]=[])).push(new Date(p.punched_at))});
+ const selectedVisits=visits.filter(v=>v.user_id===userId&&localDateKey(new Date(v.started_at)).slice(0,7)===String(year)+"-"+String(month).padStart(2,"0")).slice().sort((a,b)=>Date.parse(a.started_at)-Date.parse(b.started_at));
+ const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
+ let y=18,totalMs=0,daysWorked=0,incomplete=0;
+ const left=14,right=196,bottom=282;
+ function punchHead(){
+  doc.setFont("helvetica","bold");doc.setFontSize(8);
+  doc.text("DATA",left,y);doc.text("REGISTROS DE PONTO",48,y);doc.text("TOTAL",151,y);doc.text("OCORRÊNCIA",174,y);
+  doc.line(left,y+2,right,y+2);y+=7;doc.setFont("helvetica","normal");
  }
- if(y+32>bottom){doc.addPage();y=18}
- y+=5;doc.setFont("helvetica","bold");doc.setFontSize(9);doc.text("RESUMO DA COMPETÊNCIA",left,y);y+=6;doc.setFont("helvetica","normal");doc.text("Dias com registros de ponto: "+daysWorked+" de "+daysInMonth,left,y);y+=5;doc.text("Dias com registro incompleto: "+incomplete,left,y);y+=5;doc.text("Visitas registradas: "+selectedVisits.length,left,y);y+=5;doc.setFont("helvetica","bold");doc.text("Total de horas de ponto: "+hoursLabel(totalMs),left,y);
- const pages=doc.internal.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.text("Página "+i+" de "+pages,196,290,{align:"right"})}
- const safe=(person.email||"funcionario").replace(/[^a-z0-9_-]+/gi,"_"),filename="espelho_ponto_"+safe+"_"+year+"-"+String(month).padStart(2,"0")+".pdf";
+ doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text("ESPELHO DE PONTO",left,y);y+=8;
+ doc.setFont("helvetica","normal");doc.setFontSize(9);
+ doc.text("Empresa: Resgatécnica",left,y);y+=5;
+ doc.text("Funcionário: "+(person.email||person.user_id),left,y);y+=5;
+ doc.text("Competência: "+monthName,left,y);y+=5;
+ doc.text("Gerado em: "+new Date().toLocaleString("pt-BR"),left,y);y+=9;
+ punchHead();
+ for(let day=1;day<=daysInMonth;day++){
+  const date=new Date(year,month-1,day),key=localDateKey(date),list=byDay[key]||[];
+  let worked=0;for(let i=0;i+1<list.length;i+=2)worked+=list[i+1]-list[i];
+  totalMs+=worked;if(list.length)daysWorked++;
+  const odd=list.length%2===1;if(odd)incomplete++;
+  const times=list.length?list.map(d=>saoPauloTime(d)).join("  |  "):"—";
+  const timeLines=doc.splitTextToSize(times,96);
+  const holiday=holidayName(key),occ=holiday||(odd?"Registro incompleto":(!list.length?"Sem batidas":""));
+  const occLines=occ?doc.splitTextToSize(occ,20):[];
+  const height=Math.max(8,timeLines.length*4+3,occLines.length*4+3);
+  if(y+height>bottom){doc.addPage();y=18;punchHead()}
+  doc.setFontSize(8);
+  doc.text(saoPauloDate(date,{weekday:"short",day:"2-digit",month:"2-digit"}),left,y);
+  doc.text(timeLines,48,y);doc.text(hoursLabel(worked),151,y);
+  if(occLines.length)doc.text(occLines,174,y);
+  y+=height;doc.setDrawColor(225,230,236);doc.line(left,y-2,right,y-2);
+ }
+ if(y+34>bottom){doc.addPage();y=18}else y+=6;
+ doc.setFont("helvetica","bold");doc.setFontSize(9);doc.text("RESUMO DA COMPETÊNCIA",left,y);y+=6;
+ doc.setFont("helvetica","normal");doc.setFontSize(9);
+ doc.text("Dias com registros de ponto: "+daysWorked+" de "+daysInMonth,left,y);y+=5;
+ doc.text("Dias com registro incompleto: "+incomplete,left,y);y+=5;
+ doc.text("Total de horas de ponto: "+hoursLabel(totalMs),left,y);y+=5;
+ doc.text("Quantidade de visitas registradas: "+selectedVisits.length,left,y);
+
+ // As visitas começam sempre em uma nova página, separadas do espelho de ponto.
+ doc.addPage();y=18;
+ doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text("RELATÓRIO DE VISITAS",left,y);y+=8;
+ doc.setFont("helvetica","normal");doc.setFontSize(9);
+ doc.text("Funcionário: "+(person.email||person.user_id),left,y);y+=5;
+ doc.text("Competência: "+monthName,left,y);y+=9;
+ if(!selectedVisits.length){
+  doc.setFontSize(10);doc.text("Nenhuma visita registrada nesta competência.",left,y);
+ }else{
+  async function photoAsJpeg(photoPath){
+   const {data,error}=await sb.storage.from("visit-photos").download(photoPath);
+   if(error)throw error;
+   const sourceUrl=await new Promise((resolve,reject)=>{
+    const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(data);
+   });
+   const image=await new Promise((resolve,reject)=>{
+    const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=sourceUrl;
+   });
+   const scale=Math.min(1,900/Math.max(image.width,image.height));
+   const canvas=document.createElement("canvas");
+   canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+   canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
+   return {data:canvas.toDataURL("image/jpeg",0.78),width:canvas.width,height:canvas.height};
+  }
+  for(let index=0;index<selectedVisits.length;index++){
+   const visit=selectedVisits[index];
+   const dateText=saoPauloDate(new Date(visit.started_at),{weekday:"long",day:"2-digit",month:"2-digit",year:"numeric"});
+   const arrival=saoPauloTime(new Date(visit.started_at));
+   const departure=visit.ended_at?saoPauloTime(new Date(visit.ended_at)):"Em andamento";
+   const textWidth=visit.photo_path?126:178;
+   const textLines=[];
+   textLines.push(...doc.splitTextToSize("Cliente / local: "+(visit.client||"Não informado"),textWidth));
+   textLines.push(...doc.splitTextToSize("Data: "+dateText,textWidth));
+   textLines.push(...doc.splitTextToSize("Chegada: "+arrival+"     Saída: "+departure,textWidth));
+   if(visit.reason)textLines.push(...doc.splitTextToSize("Motivo: "+visit.reason,textWidth));
+   if(visit.notes)textLines.push(...doc.splitTextToSize("Observações: "+visit.notes,textWidth));
+   let photo=null,photoError="";
+   if(visit.photo_path){
+    try{photo=await photoAsJpeg(visit.photo_path)}catch(error){console.warn("Não foi possível carregar a foto da visita",visit.id,error);photoError="Foto não disponível para este relatório."}
+   }else photoError="Nenhuma foto anexada.";
+   const imageW=photo?48:0,imageH=photo?Math.min(43,imageW*photo.height/photo.width):0;
+   const textH=textLines.length*4.6+3;
+   const cardH=Math.max(textH,imageH,13)+12;
+   if(y+cardH>bottom){doc.addPage();y=18}
+   doc.setFillColor(245,248,251);doc.roundedRect(left,y,right-left,cardH,2,2,"F");
+   doc.setFont("helvetica","bold");doc.setFontSize(9);
+   doc.text((index+1)+". VISITA",left+4,y+6);
+   doc.setFont("helvetica","normal");doc.setFontSize(8);
+   doc.text(textLines,left+4,y+12);
+   if(photo){
+    const drawW=Math.min(imageW,imageH*photo.width/photo.height);
+    const drawH=drawW*photo.height/photo.width;
+    doc.addImage(photo.data,"JPEG",right-drawW-4,y+5,drawW,drawH);
+   }else{
+    doc.setTextColor(120,120,120);doc.text(photoError,right-4,y+9,{align:"right"});doc.setTextColor(0,0,0);
+   }
+   y+=cardH+5;
+  }
+ }
+ const pages=doc.internal.getNumberOfPages();
+ for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.text("Página "+i+" de "+pages,196,290,{align:"right"})}
+ const safe=(person.email||"funcionario").replace(/[^a-z0-9_-]+/gi,"_");
+ const filename="espelho_ponto_"+safe+"_"+year+"-"+String(month).padStart(2,"0")+".pdf";
  if(openForPrint){doc.autoPrint();window.open(doc.output("bloburl"),"_blank","noopener")}else doc.save(filename);
 }
 function localDateTimeValue(value){
