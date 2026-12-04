@@ -43,6 +43,9 @@ h2{margin:0 0 10px;font-size:1.15rem;font-weight:650}
 .hist .h{text-align:right;min-width:4rem}
 .pos{color:var(--pos)}.neg{color:var(--neg)}
 .mes{margin:0 2px 12px;color:var(--mu)}
+.month-filter{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 2px 12px}
+.month-filter label{font-weight:650;color:#514d60}
+.month-filter input{min-width:170px;background:#fff}
 .mes b{color:var(--ink);font-weight:600}
 details{margin-top:14px}
 summary{cursor:pointer;color:var(--mu)}
@@ -417,13 +420,14 @@ button:active,.btn:active,.quick-link:active{transform:scale(.985)}
     <div class="sum"><span id="wk" class="num"></span><span id="goal" class="num" style="color:var(--mu)"></span></div>
     <div class="bar" aria-hidden="true"><i id="fill"></i></div>
     <details>
-      <summary>Esqueceu de registrar?</summary>
+      <summary>Esqueceu de bater o ponto? Solicite uma correção</summary>
       <div class="form">
         <label>Data<input type="date" id="fd"></label>
         <label>Hora<input type="time" id="ft"></label>
-        <button class="btn" id="add" type="button">Adicionar registro</button>
+        <label class="w">Justificativa<textarea id="freason" maxlength="500" rows="3" placeholder="Explique por que precisa corrigir o registro."></textarea></label>
+        <button class="btn" id="add" type="button">Enviar solicitação</button>
       </div>
-      <p class="msg" id="msg" role="status"></p>
+      <p class="msg" id="msg" role="status"></p><div id="myRequests" aria-live="polite"></div>
     </details>
   </section>
 
@@ -448,7 +452,8 @@ button:active,.btn:active,.quick-link:active{transform:scale(.985)}
   </section>
 
   <section id="history-section">
-    <h2>Histórico</h2>
+    <h2>Histórico e relatórios</h2>
+    <div class="month-filter"><label for="competencia">Competência mensal</label><input type="month" id="competencia"></div>
     <p class="mes" id="mes"></p>
     <div class="card hist" id="hist"></div>
     <div class="share" id="share" hidden>
@@ -467,7 +472,7 @@ button:active,.btn:active,.quick-link:active{transform:scale(.985)}
 <script>
 const SUPABASE_URL="https://nafifpkbhfyakekuyvlz.supabase.co";
 const SUPABASE_KEY="sb_publishable_K-t2c0gFpT8mB-GreCG2lw_ZLqOz_cB";
-const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{storageKey:"ponto-auth-v1",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let currentUser=null,cloudReady=false,saveChain=Promise.resolve(),syncError=null;
 let cloudSnapshot={punches:new Set(),visits:new Map()};
 const K='ponto:v1';
@@ -477,8 +482,6 @@ const save=()=>{
  const uid=currentUser.id;
  saveChain=saveChain.then(async()=>{
   const currentPunches=new Set(S.punches.map(t=>new Date(t).toISOString()));
-  const punchRows=[...currentPunches].map(punched_at=>({user_id:uid,punched_at}));
-  if(punchRows.length){const {error}=await sb.from('punches').upsert(punchRows,{onConflict:'user_id,punched_at'});if(error)throw error}
   const currentVisits=new Map(S.visits.map(v=>[v.id,v]));
   const visitRows=[...currentVisits.values()].map(v=>({
    id:v.id,user_id:uid,client:v.c,reason:v.m||'',notes:v.o||'',
@@ -526,16 +529,17 @@ function render(){
   b.textContent='Registrar '+label(list.length).toLowerCase();
   b.className='punch '+(open?'out':'in');
   $('status').innerHTML=open?'Em expediente desde <b class="num">'+hm(list[list.length-1])+'</b>':(list.length?'Fora do expediente':'Nenhum registro hoje');
-  $('today').innerHTML=list.length?list.map((t,i)=>'<div class="row"><span class="t">'+hm(t)+'</span><span class="l">'+label(i)+'</span><button class="x" data-t="'+t+'" aria-label="Remover registro das '+hm(t)+'">Remover</button></div>').join(''):'<p class="empty">Toque no botão acima para registrar a entrada.</p>';
+  $('today').innerHTML=list.length?list.map((t,i)=>'<div class="row"><span class="t">'+hm(t)+'</span><span class="l">'+label(i)+'</span></div>').join(''):'<p class="empty">Toque no botão acima para registrar a entrada.</p>';
   tick();
   // histórico
-  const now=new Date(),ym=now.getFullYear()+'-'+pad(now.getMonth()+1);
-  let tot=0,n=0;
+  const selected=$('competencia').value||dkey(Date.now()).slice(0,7);
   const keys=Object.keys(days).sort().reverse();
-  keys.forEach(k=>{if(k.startsWith(ym)){tot+=worked(days[k],k===today);n++}});
-  const mn=now.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
-  $('mes').innerHTML=n?'Em '+mn+': <b class="num">'+dur(tot)+'</b> trabalhadas em '+n+(n===1?' dia':' dias')+'.':'Sem registros em '+mn+'.';
-  const hist=keys.filter(k=>k!==today).slice(0,31);
+  let tot=0,n=0;
+  keys.forEach(k=>{if(k.startsWith(selected)){tot+=worked(days[k],k===today);n++}});
+  const [sy,sm]=selected.split('-').map(Number);
+  const mn=new Date(sy,sm-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  $('mes').innerHTML=n?'Na competência '+mn+': <b class="num">'+dur(tot)+'</b> trabalhadas em '+n+(n===1?' dia':' dias')+'.':'Sem registros em '+mn+'.';
+  const hist=keys.filter(k=>k.startsWith(selected)&&k!==today);
   $('hist').innerHTML=hist.length?hist.map(k=>{const l=days[k],w=worked(l,false),inc=l.length%2===1;const d=new Date(l[0]).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'});
     return '<div class="row"><span class="d">'+d+'</span><span class="p num">'+pairs(l)+'</span><span class="h num">'+dur(w)+'</span>'+(inc?'<span class="neg">saída faltando</span>':'')+'</div>'}).join(''):'<p class="empty">Os dias anteriores aparecem aqui.</p>';
 }
@@ -551,19 +555,39 @@ function tick(){
   $('goal').textContent='Meta semanal: 44h';
   $('fill').style.width=Math.min(100,weekly/(44*H)*100)+'%';
 }
-$('punch').onclick=()=>{S.punches.push(Date.now());save();render()};
-$('today').onclick=async e=>{const t=e.target.closest('[data-t]');if(!t)return;const v=Number(t.dataset.t),i=S.punches.indexOf(v);if(i<0)return;
- t.disabled=true;try{await saveChain;if(syncError)throw syncError;const {error}=await sb.from('punches').delete().eq('user_id',currentUser.id).eq('punched_at',new Date(v).toISOString());if(error)throw error;S.punches.splice(i,1);cloudSnapshot.punches.delete(new Date(v).toISOString());render()}catch(err){console.error(err);$('snote').textContent='Não foi possível remover o registro. Tente novamente.';t.disabled=false}
+$('punch').onclick=async()=>{
+ const btn=$('punch');if(btn.disabled)return;btn.disabled=true;
+ try{
+  const {error}=await sb.rpc('record_current_punch');if(error)throw error;
+  await loadCloudData();render();
+  $('snote').textContent='Ponto registrado com sucesso.';
+ }catch(err){console.error(err);$('snote').textContent='Não foi possível registrar o ponto. Confira sua conexão e tente novamente.'}
+ finally{btn.disabled=false}
 };
-$('add').onclick=()=>{
-  const d=$('fd').value,t=$('ft').value,m=$('msg');
-  if(!d||!t){m.textContent='Preencha a data e a hora.';return}
-  const ts=new Date(d+'T'+t).getTime();
-  if(!Number.isFinite(ts)){m.textContent='Data ou hora inválida.';return}
-  if(ts>Date.now()){m.textContent='Não é possível registrar um horário no futuro.';return}
-  if(S.punches.includes(ts)){m.textContent='Já existe um registro nesse horário.';return}
-  S.punches.push(ts);save();m.textContent='';$('ft').value='';render();
+$('add').onclick=async()=>{
+ const d=$('fd').value,t=$('ft').value,reason=$('freason').value.trim(),m=$('msg'),btn=$('add');
+ if(!d||!t){m.textContent='Preencha a data e a hora.';return}
+ if(reason.length<5){m.textContent='Informe uma justificativa com pelo menos 5 caracteres.';return}
+ const ts=new Date(d+'T'+t).getTime();
+ if(!Number.isFinite(ts)||ts>Date.now()){m.textContent='Informe uma data e hora válidas, que não estejam no futuro.';return}
+ if(S.punches.includes(ts)){m.textContent='Já existe um registro nesse horário.';return}
+ btn.disabled=true;m.textContent='Enviando solicitação…';
+ try{
+  const {error}=await sb.from('punch_change_requests').insert({user_id:currentUser.id,requested_punched_at:new Date(ts).toISOString(),reason});
+  if(error)throw error;
+  $('ft').value='';$('freason').value='';m.textContent='Solicitação enviada. O ponto só será incluído após aprovação do administrador.';
+  await loadMyPunchRequests();
+ }catch(err){console.error(err);m.textContent='Não foi possível enviar: '+(err.message||'verifique a conexão e tente novamente.')}
+ finally{btn.disabled=false}
 };
+async function loadMyPunchRequests(){
+ const box=$('myRequests');if(!box||!currentUser)return;
+ const {data,error}=await sb.from('punch_change_requests').select('id,requested_punched_at,reason,status,review_note,created_at').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(20);
+ if(error){box.textContent='Não foi possível carregar suas solicitações.';console.error(error);return}
+ const names={pending:'Aguardando análise',approved:'Aprovada',rejected:'Rejeitada'};
+ const rows=data||[];
+ box.innerHTML='<h3>Minhas solicitações</h3>'+(rows.length?rows.map(r=>'<p class="request-item"><b>'+names[r.status]+'</b> · '+new Date(r.requested_punched_at).toLocaleString('pt-BR')+'<br>'+esc(r.reason)+(r.review_note?'<br><small>Retorno: '+esc(r.review_note)+'</small>':'')+'</p>').join(''):'<p class="empty">Você ainda não enviou solicitações.</p>');
+}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('ponto-fotos',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const fput=async(id,b)=>{
@@ -659,32 +683,57 @@ const DL={async save({filename,data}){
 }};
 $('share').hidden=false;
 const lib=(src,ok)=>new Promise((res,rej)=>{if(ok())return res();const s=document.createElement('script');s.src=src;s.onload=()=>ok()?res():rej(new Error('lib'));s.onerror=()=>rej(new Error('lib'));document.head.appendChild(s)});
-function rows(){const days=byDay();return Object.keys(days).sort().map(k=>{const l=days[k],open=l.length%2===1,w=worked(l,false);return{l,open,w,date:new Date(l[0])}})}
+function holidayName(key){
+ const [y,m,d]=key.split('-').map(Number);
+ const a=y%19,b=Math.floor(y/100),c=y%100,dd=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-dd-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,mm=Math.floor((a+11*h+22*l)/451),em=Math.floor((h+l-7*mm+114)/31),ed=(h+l-7*mm+114)%31+1;
+ const easter=new Date(Date.UTC(y,em-1,ed)),move=n=>{const x=new Date(easter);x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+ const fixed={
+  [y+'-01-01']:'Confraternização Universal',
+  [y+'-04-21']:'Tiradentes / Aniversário de Brasília (DF)',
+  [y+'-05-01']:'Dia Mundial do Trabalho',
+  [y+'-09-07']:'Independência do Brasil',
+  [y+'-10-12']:'Nossa Senhora Aparecida',
+  [y+'-11-02']:'Finados',
+  [y+'-11-15']:'Proclamação da República',
+  [y+'-11-20']:'Dia da Consciência Negra',
+  [y+'-11-30']:'Dia do Evangélico (DF)',
+  [y+'-12-25']:'Natal'
+ };
+ fixed[move(-2)]='Paixão de Cristo';
+ fixed[move(60)]='Corpus Christi (DF)';
+ return fixed[key]||'';
+}
+function selectedMonth(){return $('competencia').value||dkey(Date.now()).slice(0,7)}
+function rows(){const days=byDay(),month=selectedMonth();return Object.keys(days).filter(k=>k.startsWith(month)).sort().map(k=>{const l=days[k],open=l.length%2===1,w=worked(l,false);return{l,open,w,date:new Date(l[0]),key:k}})}
 const totals=R=>({tot:R.reduce((s,r)=>s+r.w,0)});
 const wd=d=>d.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','');
 async function xls(){
   await lib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',()=>window.XLSX);
-  const R=rows(),n=Math.max(4,...R.map(r=>r.l.length)),T=totals(R);
+  const R=rows(),n=Math.max(4,...R.map(r=>r.l.length)),T=totals(R),month=selectedMonth();
   const head=['Data','Dia',...Array.from({length:n},(_,i)=>label(i)),'Total (h)','Observação'];
-  const body=R.map(r=>[r.date.toLocaleDateString('pt-BR'),wd(r.date),...Array.from({length:n},(_,i)=>r.l[i]!==undefined?hm(r.l[i]):''),+(r.w/H).toFixed(2),r.open?'Saída faltando':'']);
+  const body=R.map(r=>[r.date.toLocaleDateString('pt-BR'),wd(r.date),...Array.from({length:n},(_,i)=>r.l[i]!==undefined?hm(r.l[i]):''),Math.round(r.w/60000)/1440,[r.open?'Saída faltando':'',holidayName(r.key)].filter(Boolean).join(' · ')]);
   const ws=XLSX.utils.aoa_to_sheet([head,...body]);
   ws['!cols']=head.map(h=>({wch:Math.max(10,h.length+2)}));
-  const rs=XLSX.utils.aoa_to_sheet([['Vendedor (login)',currentUser.email||''],['Dias com registro',R.length],['Total trabalhado (h)',+(T.tot/H).toFixed(2)],['Meta semanal (h)',44],['Gerado em',new Date().toLocaleString('pt-BR')]]);
-  rs['!cols']=[{wch:24},{wch:20}];
+  for(let i=0;i<R.length;i++){const c=ws[XLSX.utils.encode_cell({r:i+1,c:n+2})];if(c)c.z='[h]:mm'}
+  const rs=XLSX.utils.aoa_to_sheet([['Vendedor (login)',currentUser.email||''],['Dias com registro',R.length],['Total trabalhado',Math.round(T.tot/60000)/1440],['Meta semanal (h)',44],['Gerado em',new Date().toLocaleString('pt-BR')]]);
+  rs['!cols']=[{wch:24},{wch:24}];if(rs.B3)rs.B3.z='[h]:mm'
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Registros');XLSX.utils.book_append_sheet(wb,rs,'Resumo');
-  if(S.visits.length){const V=[...S.visits].sort((a,b)=>a.ini-b.ini);
-    const vs=XLSX.utils.aoa_to_sheet([['Data','Cliente ou local','Motivo','Chegada','Saída','Duração (h)','Foto','Observações'],...V.map(v=>[new Date(v.ini).toLocaleDateString('pt-BR'),v.c,v.m,hm(v.ini),v.fim?hm(v.fim):'',v.fim?+((v.fim-v.ini)/H).toFixed(2):'',v.foto?'Sim':'Não',v.o])]);
+  const monthlyVisits=S.visits.filter(v=>dkey(v.ini).startsWith(month));
+  if(monthlyVisits.length){
+    const vs=XLSX.utils.aoa_to_sheet([['Data','Cliente ou local','Motivo','Chegada','Saída','Duração (h)','Foto','Observações'],...monthlyVisits.map(v=>[new Date(v.ini).toLocaleDateString('pt-BR'),v.c,v.m,hm(v.ini),v.fim?hm(v.fim):'',v.fim?Math.round((v.fim-v.ini)/60000)/1440:'',v.foto?'Sim':'Não',v.o])]);
     vs['!cols']=[{wch:12},{wch:28},{wch:30},{wch:10},{wch:10},{wch:12},{wch:8},{wch:40}];
+    for(let i=0;i<monthlyVisits.length;i++){const c=vs[XLSX.utils.encode_cell({r:i+1,c:5})];if(c)c.z='[h]:mm'}
     XLSX.utils.book_append_sheet(wb,vs,'Visitas')}
   return XLSX.write(wb,{type:'array',bookType:'xlsx'});
 }
 async function pdf(){
   await lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',()=>window.jspdf);
-  const R=rows(),T=totals(R),doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'});
+  const R=rows(),T=totals(R),month=selectedMonth(),doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'});
   let y=20;
   doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('Registro de ponto',14,y);
   doc.setFont('helvetica','normal');doc.setFontSize(10);
   y+=7;doc.text('Vendedor (login): '+(currentUser.email||''),14,y);
+  y+=6;doc.text('Competência: '+new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}),14,y);
   y+=6;doc.text('Gerado em '+new Date().toLocaleString('pt-BR'),14,y);
   y+=6;doc.text('Dias com registro: '+R.length+'     Total trabalhado: '+dur(T.tot)+'     Meta semanal: 44h',14,y);
   y+=12;
@@ -694,19 +743,20 @@ async function pdf(){
     const txt=pairs(r.l).replace(/ – /g,' - ').replace('…','--:--').replace(/ · /g,'   |   ');
     const reg=doc.splitTextToSize(txt,98),h=reg.length*5+3;
     if(y+h>284){doc.addPage();y=20;head()}
-    doc.text(r.date.toLocaleDateString('pt-BR')+' '+wd(r.date),14,y);
+    doc.text(r.date.toLocaleDateString('pt-BR')+' '+wd(r.date)+(holidayName(dkey(r.date.getTime()))?' · '+holidayName(dkey(r.date.getTime())):''),14,y);
     doc.text(reg,48,y);
     doc.text(dur(r.w),165,y);
     if(r.open)doc.text('em aberto',176,y);
     y+=h;
   });
-  if(S.visits.length){
+  const monthlyVisits=S.visits.filter(v=>dkey(v.ini).startsWith(month));
+  if(monthlyVisits.length){
     const toData=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
     const dims=u=>new Promise(r=>{const i=new Image();i.onload=()=>r([i.width,i.height]);i.onerror=()=>r(null);i.src=u});
     doc.addPage();y=20;
     doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('Visitas',14,y);
     doc.setFontSize(10);y+=9;
-    for(const v of [...S.visits].sort((a,b)=>a.ini-b.ini)){
+    for(const v of monthlyVisits.sort((a,b)=>a.ini-b.ini)){
       let img=null,iw=0,ih=0;
       if(v.foto){try{const b=await fget(v.id);if(b){img=await toData(await shrink(b,600,.65));const d=await dims(img);if(d){iw=40;ih=iw*d[1]/d[0];if(ih>45){ih=45;iw=ih*d[0]/d[1]}}else img=null}}catch(e){img=null}}
       const w=img?138:180;
@@ -729,12 +779,13 @@ async function pdf(){
 }
 async function go(kind){
   const note=$('snote'),btns=[$('xpdf'),$('xxls')];
-  if(!S.punches.length&&!S.visits.length){note.textContent='Ainda não há registros para compartilhar.';return}
+  const month=selectedMonth();
+  if(!rows().length&&!S.visits.some(v=>dkey(v.ini).startsWith(month))){note.textContent='Não há registros na competência selecionada.';return}
   btns.forEach(b=>b.disabled=true);note.textContent='Gerando arquivo…';
   try{
     await saveChain;await loadCloudData();render();renderV();
     const data=await(kind==='pdf'?pdf():xls());
-    const result=await DL.save({filename:'ponto-'+dkey(Date.now())+'.'+(kind==='pdf'?'pdf':'xlsx'),data});
+    const result=await DL.save({filename:'ponto-'+selectedMonth()+'.'+(kind==='pdf'?'pdf':'xlsx'),data});
     note.textContent=result==='shared'?'Arquivo enviado para compartilhamento.':'Download iniciado.';
   }catch(e){
     const c=e&&e.code;
@@ -743,6 +794,8 @@ async function go(kind){
   btns.forEach(b=>b.disabled=false);
 }
 $('xpdf').onclick=()=>go('pdf');$('xxls').onclick=()=>go('xlsx');
+$('competencia').value=dkey(Date.now()).slice(0,7);
+$('competencia').addEventListener('change',()=>{render();$('snote').textContent=''});
 setTimeout(()=>{lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',()=>window.jspdf).catch(()=>{});lib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',()=>window.XLSX).catch(()=>{})},800);
 $('fd').value=dkey(Date.now());
 async function activate(session){
@@ -755,6 +808,7 @@ async function activate(session){
   $('authmsg').textContent='Carregando seus registros…';
   await loadCloudData();
   cloudReady=true;
+  await loadMyPunchRequests();
   $('auth').hidden=true;
   $('main').style.display='block';
   $('authmsg').textContent='';
@@ -767,7 +821,7 @@ async function activate(session){
   $('authmsg').textContent='Não foi possível carregar os dados. '+(error.message||'Verifique a configuração do banco e tente novamente.');
  }
 }
-function deactivate(){cloudReady=false;currentUser=null;S={punches:[],visits:[]};$('adminLink').hidden=true;$('main').style.display='none';$('auth').hidden=false;$('loginpass').value=''}
+function deactivate(){cloudReady=false;currentUser=null;S={punches:[],visits:[]};$('myRequests').innerHTML='';$('adminLink').hidden=true;$('main').style.display='none';$('auth').hidden=false;$('loginpass').value=''}
 $('loginform').addEventListener('submit',async e=>{
  e.preventDefault();const btn=$('loginbtn');btn.disabled=true;$('authmsg').textContent='Entrando…';
  try{

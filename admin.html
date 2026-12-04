@@ -39,13 +39,13 @@ main{max-width:1180px;margin:26px auto;padding:0 18px 48px}.top{display:flex;jus
 .filters{padding:14px;display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:18px}.field{display:grid;gap:5px;color:var(--muted);font-size:12px;font-weight:700}input,select{border:1px solid var(--line);border-radius:8px;padding:9px 10px;color:var(--ink);background:#fff;min-width:145px}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.kpi{padding:16px}.kpi span{display:block;color:var(--muted);font-size:12px;font-weight:700}.kpi strong{display:block;color:var(--navy);font-size:25px;margin-top:3px}
 .columns{display:grid;grid-template-columns:1fr 1fr;gap:16px}.panel{padding:16px;min-width:0}.panel h2{font-size:16px;margin:0 0 12px;color:var(--navy)}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}th,td{text-align:left;padding:10px 9px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}td small{display:block;color:var(--muted)}.empty{color:var(--muted);padding:18px 4px}.photo{width:66px;height:54px;object-fit:cover;border-radius:7px;cursor:pointer}.pill{display:inline-block;padding:3px 8px;border-radius:20px;background:#edf3f7;color:var(--blue);font-size:11px;font-weight:750}
-#auth{max-width:420px;margin:9vh auto;background:#fff;padding:26px;border:1px solid var(--line);border-radius:16px}#auth h1{margin-bottom:6px}#auth form{display:grid;gap:12px;margin-top:18px}#auth input{width:100%}#msg{color:#a33;min-height:22px}.wide{grid-column:1/-1}.audit{margin-top:16px}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.section-head h2{margin:0}.actions{display:flex;gap:6px}.actions button{padding:6px 9px;font-size:12px}.danger{background:#fde9e7;color:#9f2d24;border:1px solid #f4c7c2}.modal-backdrop{position:fixed;inset:0;background:#102b4680;display:grid;place-items:center;padding:18px;z-index:20}.modal-backdrop[hidden]{display:none!important}.modal{width:min(440px,100%);background:#fff;border-radius:16px;padding:22px;box-shadow:0 18px 60px #102b4633}.modal h2{margin:0 0 16px;color:var(--navy)}.modal form{display:grid;gap:12px}.modal input,.modal select{width:100%}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+#boot{max-width:420px;margin:12vh auto;padding:22px;text-align:center;color:var(--muted)}#boot strong{display:block;color:var(--navy);font-size:16px;margin-bottom:5px}#auth{max-width:420px;margin:9vh auto;background:#fff;padding:26px;border:1px solid var(--line);border-radius:16px}#auth h1{margin-bottom:6px}#auth form{display:grid;gap:12px;margin-top:18px}#auth input{width:100%}#msg{color:#a33;min-height:22px}.wide{grid-column:1/-1}.audit{margin-top:16px}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.section-head h2{margin:0}.actions{display:flex;gap:6px}.actions button{padding:6px 9px;font-size:12px}.danger{background:#fde9e7;color:#9f2d24;border:1px solid #f4c7c2}.modal-backdrop{position:fixed;inset:0;background:#102b4680;display:grid;place-items:center;padding:18px;z-index:20}.modal-backdrop[hidden]{display:none!important}.modal{width:min(440px,100%);background:#fff;border-radius:16px;padding:22px;box-shadow:0 18px 60px #102b4633}.modal h2{margin:0 0 16px;color:var(--navy)}.modal form{display:grid;gap:12px}.modal input,.modal select{width:100%}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
 @media(max-width:800px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.columns{grid-template-columns:1fr}header{padding:15px 18px}}
 @media(max-width:420px){.grid{grid-template-columns:1fr 1fr}.kpi strong{font-size:21px}.filters>*{flex:1}.filters input,.filters select{width:100%;min-width:0}}
 </style>
 </head>
 <body>
-<section id="auth"><h1>Área administrativa</h1><p class="sub">Entre com sua conta de administrador Resgatécnica.</p>
+<section id="boot" aria-live="polite"><strong>Verificando acesso…</strong>Restaurando sua sessão com segurança.</section>\n<section id="auth" hidden><h1>Área administrativa</h1><p class="sub">Entre com sua conta de administrador Resgatécnica.</p>
 <form id="login"><label class="field">E-mail<input id="email" type="email" autocomplete="username" required></label><label class="field">Senha<input id="password" type="password" autocomplete="current-password" required></label><button id="loginBtn">Entrar</button><div id="msg" role="status"></div></form></section>
 <div id="app" hidden>
 <header><div class="brand">RESGATÉCNICA <small>Painel de gestão · Ponto</small></div><div><span id="who" style="margin-right:12px"></span><button class="secondary" id="back">Voltar ao ponto</button> <button id="logout">Sair</button></div></header>
@@ -53,9 +53,9 @@ main{max-width:1180px;margin:26px auto;padding:0 18px 48px}.top{display:flex;jus
 <div class="top"><div><h1>Visão geral da equipe</h1><p class="sub">Acompanhamento de jornada, visitas e registros da equipe.</p></div><span class="pill" id="updated">Atualizando dados…</span></div>
 <div class="filters">
 <label class="field">Vendedor<select id="seller"><option value="">Todos os vendedores</option></select></label>
-<label class="field">De<input id="from" type="date"></label>
-<label class="field">Até<input id="to" type="date"></label>
-<button id="refresh">Atualizar</button>
+<label class="field">Mês<select id="month"><option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option><option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option><option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option><option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option></select></label>
+<label class="field">Ano<input id="year" type="number" min="2020" max="2100" step="1"></label>
+<button id="refresh">Atualizar</button><button id="generatePdf" disabled>Gerar PDF</button><button id="printPdf" class="secondary" disabled>Imprimir espelho</button>
 </div>
 <div class="grid">
 <div class="kpi"><span>Vendedores cadastrados</span><strong id="kSellers">—</strong></div>
@@ -66,10 +66,16 @@ main{max-width:1180px;margin:26px auto;padding:0 18px 48px}.top{display:flex;jus
 <div class="columns">
 <section class="panel"><div class="section-head"><h2>Registros de ponto</h2></div><div class="table-wrap"><table><thead><tr><th>Vendedor</th><th>Data e hora</th><th>Ações</th></tr></thead><tbody id="punchRows"></tbody></table></div><div id="punchEmpty" class="empty" hidden>Nenhum ponto encontrado neste período.</div></section>
 <section class="panel"><h2>Visitas realizadas</h2><div class="table-wrap"><table><thead><tr><th>Vendedor</th><th>Cliente / motivo</th><th>Chegada / saída</th><th>Foto</th></tr></thead><tbody id="visitRows"></tbody></table></div><div id="visitEmpty" class="empty" hidden>Nenhuma visita encontrada neste período.</div></section>
-<section class="panel wide audit"><h2>Auditoria de alterações administrativas</h2><div class="table-wrap"><table><thead><tr><th>Quando</th><th>Responsável</th><th>Tabela / ação</th><th>Registro</th></tr></thead><tbody id="auditRows"></tbody></table></div><div id="auditEmpty" class="empty" hidden>Nenhuma alteração administrativa registrada.</div></section>
+<section class="panel wide" style="margin-bottom:16px">
+<div class="section-head"><h2>Solicitações de correção de ponto</h2><button class="secondary" id="refreshRequests">Atualizar solicitações</button></div>
+<p class="sub">Aprovar inclui a batida no espelho oficial. Rejeitar mantém os registros de ponto sem alteração.</p>
+<div class="table-wrap"><table><thead><tr><th>Vendedor</th><th>Data e hora solicitadas</th><th>Justificativa</th><th>Status</th><th>Ações</th></tr></thead><tbody id="requestRows"></tbody></table></div>
+<div id="requestEmpty" class="empty" hidden>Nenhuma solicitação de correção.</div>
+</section>
 </div>
 </main></div>
 <div id="punchModal" class="modal-backdrop" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="punchModalTitle"><h2 id="punchModalTitle">Editar registro de ponto</h2><form id="punchForm"><input id="punchId" type="hidden"><p id="punchSellerLabel" class="sub"></p><label class="field">Data e horário<input id="punchDateTime" type="datetime-local" required></label><div class="modal-actions"><button type="button" class="secondary" id="cancelPunch">Cancelar</button><button type="submit" id="savePunch">Salvar ponto</button></div><div id="punchMsg" role="status"></div></form></section></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const SUPABASE_URL="https://nafifpkbhfyakekuyvlz.supabase.co";
@@ -78,7 +84,7 @@ let sb;
 function initSupabase(){
  if(!window.supabase?.createClient)return false;
  try{
-  sb=window.supabase.createClient(SUPABASE_URL,KEY);
+  sb=window.supabase.createClient(SUPABASE_URL,KEY,{auth:{storageKey:"ponto-auth-v1",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   return true;
  }catch(e){console.error("Falha ao iniciar Supabase:",e);return false}
 }
@@ -87,44 +93,196 @@ function showConnectionError(){
  $("msg").textContent="Não foi possível carregar a conexão com o banco. Verifique a internet e atualize a página.";
 }
 
-let users=[],punches=[],visits=[],audits=[];
+let users=[],punches=[],visits=[],requests=[];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=t=>new Date(t).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});
 const label=id=>users.find(u=>u.user_id===id)?.email||id.slice(0,8);
-function range(rows,key){const a=$("from").value,b=$("to").value;return rows.filter(x=>{const d=new Date(x[key]).toISOString().slice(0,10);return(!a||d>=a)&&(!b||d<=b)})}
-function filtered(rows,key){const id=$("seller").value;return range(rows,key).filter(x=>!id||x.user_id===id)}
+function monthBounds(){
+ const y=Number($("year").value),m=Number($("month").value),pad=n=>String(n).padStart(2,"0");
+ const next=new Date(Date.UTC(y,m,1));
+ const endYear=next.getUTCFullYear(),endMonth=next.getUTCMonth()+1;
+ const start=new Date(y+"-"+pad(m)+"-01T00:00:00-03:00");
+ const end=new Date(endYear+"-"+pad(endMonth)+"-01T00:00:00-03:00");
+ return {start:start.toISOString(),end:end.toISOString()};
+}
+function filtered(rows,key){const id=$("seller").value;return rows.filter(x=>!id||x.user_id===id)}
+function updateReportButtons(){const enabled=!!users.find(u=>u.user_id===$("seller").value);$("generatePdf").disabled=!enabled;$("printPdf").disabled=!enabled}
 function render(){
  const pp=filtered(punches,"punched_at"),vv=filtered(visits,"started_at");
- $("kSellers").textContent=users.filter(u=>u.role==="seller").length;
+ $("kSellers").textContent=users.length;
  $("kPunches").textContent=pp.length;$("kVisits").textContent=vv.length;
- const grouped={};pp.forEach(x=>(grouped[x.user_id+"|"+new Date(x.punched_at).toISOString().slice(0,10)]??=[]).push(Date.parse(x.punched_at)));
+ const grouped={};pp.forEach(x=>(grouped[x.user_id+"|"+localDateKey(new Date(x.punched_at))]??=[]).push(Date.parse(x.punched_at)));
  let ms=0;Object.values(grouped).forEach(a=>{a.sort((x,y)=>x-y);for(let i=0;i+1<a.length;i+=2)ms+=a[i+1]-a[i]});
  $("kHours").textContent=Math.floor(ms/3600000)+"h"+String(Math.floor(ms/60000)%60).padStart(2,"0");
- $("punchRows").innerHTML=pp.slice().sort((a,b)=>b.punched_at.localeCompare(a.punched_at)).map(x=>"<tr><td>"+esc(label(x.user_id))+"</td><td>"+fmt(x.punched_at)+"</td><td><div class=\"actions\"><button class=\"secondary\" data-edit-punch=\""+esc(x.id)+"\">Editar</button></div></td></tr>").join("");
+ $("punchRows").innerHTML=pp.slice().sort((a,b)=>b.punched_at.localeCompare(a.punched_at)).map(x=>"<tr><td>"+esc(label(x.user_id))+"</td><td>"+fmt(x.punched_at)+"</td><td><div class=\"actions\"><button class=\"secondary\" data-edit-punch=\""+esc(x.id)+"\">Editar</button><button class=\"danger\" data-delete-punch=\""+esc(x.id)+"\">Excluir</button></div></td></tr>").join("");
  $("punchEmpty").hidden=pp.length>0;
  $("visitRows").innerHTML=vv.slice().sort((a,b)=>b.started_at.localeCompare(a.started_at)).map(x=>"<tr><td>"+esc(label(x.user_id))+"</td><td>"+esc(x.client)+"<small>"+esc(x.reason||"")+"</small></td><td>"+fmt(x.started_at)+(x.ended_at?"<small>Saída: "+fmt(x.ended_at)+"</small>":"<small>Em andamento</small>")+"</td><td>"+(x.photo_path?"<button class='secondary' data-photo='"+esc(x.photo_path)+"'>Abrir</button>":"—")+"</td></tr>").join("");
  $("visitEmpty").hidden=vv.length>0;
- $("auditRows").innerHTML=audits.slice().sort((a,b)=>b.created_at.localeCompare(a.created_at)).map(x=>"<tr><td>"+fmt(x.created_at)+"</td><td>"+esc(label(x.actor_id))+"</td><td>"+esc(x.table_name)+" · "+esc(x.operation)+"</td><td>"+esc(x.record_id.slice(0,8))+"</td></tr>").join("");
- $("auditEmpty").hidden=audits.length>0;
+  const statusName={pending:"Pendente",approved:"Aprovada",rejected:"Rejeitada"};
+  const ordered=requests.slice().sort((a,b)=>(a.status==="pending"?0:1)-(b.status==="pending"?0:1)||b.created_at.localeCompare(a.created_at));
+  $("requestRows").innerHTML=ordered.map(r=>"<tr><td>"+esc(label(r.user_id))+"</td><td>"+fmt(r.requested_punched_at)+"</td><td>"+esc(r.reason)+(r.review_note?"<small>Retorno: "+esc(r.review_note)+"</small>":"")+"</td><td><span class='pill'>"+statusName[r.status]+"</span></td><td>"+(r.status==="pending"?"<div class='actions'><button data-review='approved' data-request='"+esc(r.id)+"'>Aprovar</button><button class='danger' data-review='rejected' data-request='"+esc(r.id)+"'>Rejeitar</button></div>":"—")+"</td></tr>").join("");
+  $("requestEmpty").hidden=requests.length>0;
  $("updated").textContent="Atualizado às "+new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
 }
 async function load(){
  $("refresh").disabled=true;
  try{
-  const [u,p,v,a]=await Promise.all([
+  const bounds=monthBounds();
+  const [u,p,v,rq]=await Promise.all([
    sb.from("profiles").select("user_id,email,role").order("email"),
-   sb.from("punches").select("id,user_id,punched_at").order("punched_at",{ascending:false}).limit(3000),
-   sb.from("visits").select("id,user_id,client,reason,notes,started_at,ended_at,photo_path").order("started_at",{ascending:false}).limit(2000),
-   sb.from("admin_audit_logs").select("id,actor_id,table_name,record_id,operation,created_at").order("created_at",{ascending:false}).limit(200)
+   sb.from("punches").select("id,user_id,punched_at").gte("punched_at",bounds.start).lt("punched_at",bounds.end).order("punched_at",{ascending:false}).limit(10000),
+   sb.from("visits").select("id,user_id,client,reason,notes,started_at,ended_at,photo_path").gte("started_at",bounds.start).lt("started_at",bounds.end).order("started_at",{ascending:false}).limit(10000),
+   sb.from("punch_change_requests").select("id,user_id,requested_punched_at,reason,status,review_note,created_at,reviewed_at").order("created_at",{ascending:false}).limit(500)
   ]);
-  for(const r of [u,p,v,a])if(r.error)throw r.error;
-  users=u.data||[];punches=p.data||[];visits=v.data||[];audits=a.data||[];
+  for(const r of [u,p,v,rq])if(r.error)throw r.error;
+  users=u.data||[];punches=p.data||[];visits=v.data||[];requests=rq.data||[];
   const sel=$("seller"),old=sel.value;sel.innerHTML='<option value="">Todos os vendedores</option>'+users.map(x=>'<option value="'+esc(x.user_id)+'">'+esc(x.email||x.user_id)+'</option>').join("");sel.value=old;
-  render();
+  render();updateReportButtons();
  }catch(e){$("updated").textContent="Erro ao carregar: "+e.message;console.error(e)}
  finally{$("refresh").disabled=false}
 }
 
+function holidayName(key){
+ const [y,m,d]=key.split('-').map(Number);
+ const a=y%19,b=Math.floor(y/100),c=y%100,dd=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-dd-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,mm=Math.floor((a+11*h+22*l)/451),em=Math.floor((h+l-7*mm+114)/31),ed=(h+l-7*mm+114)%31+1;
+ const easter=new Date(Date.UTC(y,em-1,ed)),move=n=>{const x=new Date(easter);x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+ const fixed={
+  [y+'-01-01']:'Confraternização Universal',
+  [y+'-04-21']:'Tiradentes / Aniversário de Brasília (DF)',
+  [y+'-05-01']:'Dia Mundial do Trabalho',
+  [y+'-09-07']:'Independência do Brasil',
+  [y+'-10-12']:'Nossa Senhora Aparecida',
+  [y+'-11-02']:'Finados',
+  [y+'-11-15']:'Proclamação da República',
+  [y+'-11-20']:'Dia da Consciência Negra',
+  [y+'-11-30']:'Dia do Evangélico (DF)',
+  [y+'-12-25']:'Natal'
+ };
+ fixed[move(-2)]='Paixão de Cristo';
+ fixed[move(60)]='Corpus Christi (DF)';
+ return fixed[key]||'';
+}
+function localDateKey(date){
+ const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date);
+ const get=t=>parts.find(p=>p.type===t).value;
+ return get("year")+"-"+get("month")+"-"+get("day");
+}
+function saoPauloTime(date){return date.toLocaleTimeString("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit"})}
+function saoPauloDate(date,options){return date.toLocaleDateString("pt-BR",{...options,timeZone:"America/Sao_Paulo"})}
+function hoursLabel(ms){const mins=Math.round(Math.max(0,ms)/60000);return Math.floor(mins/60)+"h"+String(mins%60).padStart(2,"0")}
+async function generateMonthlyReport(openForPrint){
+ const userId=$("seller").value,person=users.find(u=>u.user_id===userId);
+ if(!person){alert("Selecione um funcionário para gerar o espelho.");return}
+ if(!window.jspdf||!window.jspdf.jsPDF){alert("Não foi possível carregar o gerador de PDF. Atualize a página e tente novamente.");return}
+ const year=Number($("year").value),month=Number($("month").value),first=new Date(year,month-1,1),daysInMonth=new Date(year,month,0).getDate();
+ const monthName=saoPauloDate(first,{month:"long",year:"numeric"});
+ const selected=punches.filter(p=>p.user_id===userId).slice().sort((a,b)=>Date.parse(a.punched_at)-Date.parse(b.punched_at)),byDay={};
+ selected.forEach(p=>{const key=localDateKey(new Date(p.punched_at));(byDay[key]||(byDay[key]=[])).push(new Date(p.punched_at))});
+ const selectedVisits=visits.filter(v=>v.user_id===userId&&localDateKey(new Date(v.started_at)).slice(0,7)===String(year)+"-"+String(month).padStart(2,"0")).slice().sort((a,b)=>Date.parse(a.started_at)-Date.parse(b.started_at));
+ const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
+ let y=18,totalMs=0,daysWorked=0,incomplete=0;
+ const left=14,right=196,bottom=282;
+ function punchHead(){
+  doc.setFont("helvetica","bold");doc.setFontSize(8);
+  doc.text("DATA",left,y);doc.text("REGISTROS DE PONTO",48,y);doc.text("TOTAL",151,y);doc.text("OCORRÊNCIA",174,y);
+  doc.line(left,y+2,right,y+2);y+=7;doc.setFont("helvetica","normal");
+ }
+ doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text("ESPELHO DE PONTO",left,y);y+=8;
+ doc.setFont("helvetica","normal");doc.setFontSize(9);
+ doc.text("Empresa: Resgatécnica",left,y);y+=5;
+ doc.text("Funcionário: "+(person.email||person.user_id),left,y);y+=5;
+ doc.text("Competência: "+monthName,left,y);y+=5;
+ doc.text("Gerado em: "+new Date().toLocaleString("pt-BR"),left,y);y+=9;
+ punchHead();
+ for(let day=1;day<=daysInMonth;day++){
+  const date=new Date(year,month-1,day),key=localDateKey(date),list=byDay[key]||[];
+  let worked=0;for(let i=0;i+1<list.length;i+=2)worked+=list[i+1]-list[i];
+  totalMs+=worked;if(list.length)daysWorked++;
+  const odd=list.length%2===1;if(odd)incomplete++;
+  const times=list.length?list.map(d=>saoPauloTime(d)).join("  |  "):"—";
+  const timeLines=doc.splitTextToSize(times,96);
+  const holiday=holidayName(key),occ=holiday||(odd?"Registro incompleto":(!list.length?"Sem batidas":""));
+  const occLines=occ?doc.splitTextToSize(occ,20):[];
+  const height=Math.max(8,timeLines.length*4+3,occLines.length*4+3);
+  if(y+height>bottom){doc.addPage();y=18;punchHead()}
+  doc.setFontSize(8);
+  doc.text(saoPauloDate(date,{weekday:"short",day:"2-digit",month:"2-digit"}),left,y);
+  doc.text(timeLines,48,y);doc.text(hoursLabel(worked),151,y);
+  if(occLines.length)doc.text(occLines,174,y);
+  y+=height;doc.setDrawColor(225,230,236);doc.line(left,y-2,right,y-2);
+ }
+ if(y+34>bottom){doc.addPage();y=18}else y+=6;
+ doc.setFont("helvetica","bold");doc.setFontSize(9);doc.text("RESUMO DA COMPETÊNCIA",left,y);y+=6;
+ doc.setFont("helvetica","normal");doc.setFontSize(9);
+ doc.text("Dias com registros de ponto: "+daysWorked+" de "+daysInMonth,left,y);y+=5;
+ doc.text("Dias com registro incompleto: "+incomplete,left,y);y+=5;
+ doc.text("Total de horas de ponto: "+hoursLabel(totalMs),left,y);y+=5;
+ doc.text("Quantidade de visitas registradas: "+selectedVisits.length,left,y);
+
+ // As visitas começam sempre em uma nova página, separadas do espelho de ponto.
+ doc.addPage();y=18;
+ doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text("RELATÓRIO DE VISITAS",left,y);y+=8;
+ doc.setFont("helvetica","normal");doc.setFontSize(9);
+ doc.text("Funcionário: "+(person.email||person.user_id),left,y);y+=5;
+ doc.text("Competência: "+monthName,left,y);y+=9;
+ if(!selectedVisits.length){
+  doc.setFontSize(10);doc.text("Nenhuma visita registrada nesta competência.",left,y);
+ }else{
+  async function photoAsJpeg(photoPath){
+   const {data,error}=await sb.storage.from("visit-photos").download(photoPath);
+   if(error)throw error;
+   const sourceUrl=await new Promise((resolve,reject)=>{
+    const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(data);
+   });
+   const image=await new Promise((resolve,reject)=>{
+    const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=sourceUrl;
+   });
+   const scale=Math.min(1,900/Math.max(image.width,image.height));
+   const canvas=document.createElement("canvas");
+   canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+   canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
+   return {data:canvas.toDataURL("image/jpeg",0.78),width:canvas.width,height:canvas.height};
+  }
+  for(let index=0;index<selectedVisits.length;index++){
+   const visit=selectedVisits[index];
+   const dateText=saoPauloDate(new Date(visit.started_at),{weekday:"long",day:"2-digit",month:"2-digit",year:"numeric"});
+   const arrival=saoPauloTime(new Date(visit.started_at));
+   const departure=visit.ended_at?saoPauloTime(new Date(visit.ended_at)):"Em andamento";
+   const textWidth=visit.photo_path?126:178;
+   const textLines=[];
+   textLines.push(...doc.splitTextToSize("Cliente / local: "+(visit.client||"Não informado"),textWidth));
+   textLines.push(...doc.splitTextToSize("Data: "+dateText,textWidth));
+   textLines.push(...doc.splitTextToSize("Chegada: "+arrival+"     Saída: "+departure,textWidth));
+   if(visit.reason)textLines.push(...doc.splitTextToSize("Motivo: "+visit.reason,textWidth));
+   if(visit.notes)textLines.push(...doc.splitTextToSize("Observações: "+visit.notes,textWidth));
+   let photo=null,photoError="";
+   if(visit.photo_path){
+    try{photo=await photoAsJpeg(visit.photo_path)}catch(error){console.warn("Não foi possível carregar a foto da visita",visit.id,error);photoError="Foto não disponível para este relatório."}
+   }else photoError=visit.photo_path?"Foto não disponível para este relatório.":"Nenhuma foto anexada.";
+   if(!photo)textLines.push(...doc.splitTextToSize(photoError,textWidth));
+   const imageW=photo?48:0,imageH=photo?Math.min(43,imageW*photo.height/photo.width):0;
+   const textH=textLines.length*4.6+3;
+   const cardH=Math.max(textH,imageH,13)+12;
+   if(y+cardH>bottom){doc.addPage();y=18}
+   doc.setFillColor(245,248,251);doc.roundedRect(left,y,right-left,cardH,2,2,"F");
+   doc.setFont("helvetica","bold");doc.setFontSize(9);
+   doc.text((index+1)+". VISITA",left+4,y+6);
+   doc.setFont("helvetica","normal");doc.setFontSize(8);
+   doc.text(textLines,left+4,y+12);
+   if(photo){
+    const drawW=Math.min(imageW,imageH*photo.width/photo.height);
+    const drawH=drawW*photo.height/photo.width;
+    doc.addImage(photo.data,"JPEG",right-drawW-4,y+5,drawW,drawH);
+   }
+   y+=cardH+5;
+  }
+ }
+ const pages=doc.internal.getNumberOfPages();
+ for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.text("Página "+i+" de "+pages,196,290,{align:"right"})}
+ const safe=(person.email||"funcionario").replace(/[^a-z0-9_-]+/gi,"_");
+ const filename="espelho_ponto_"+safe+"_"+year+"-"+String(month).padStart(2,"0")+".pdf";
+ if(openForPrint){doc.autoPrint();window.open(doc.output("bloburl"),"_blank","noopener")}else doc.save(filename);
+}
 function localDateTimeValue(value){
  const d=new Date(value);const pad=n=>String(n).padStart(2,"0");
  return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes());
@@ -159,12 +317,48 @@ document.addEventListener("click",e=>{
  if(p)openPunchModal(p);
 });
 
+document.addEventListener("click",async e=>{
+ const action=e.target.closest("[data-delete-punch]");
+ if(!action)return;
+ const punch=punches.find(x=>x.id===action.dataset.deletePunch);
+ if(!punch)return;
+ const message="Tem certeza de que deseja excluir esta batida de ponto?\n\nFuncionário: "+label(punch.user_id)+"\nData e horário: "+fmt(punch.punched_at)+"\n\nEsta ação não poderá ser desfeita.";
+ if(!window.confirm(message))return;
+ action.disabled=true;
+ try{
+  const {data,error}=await sb.from("punches").delete().eq("id",punch.id).select("id");
+  if(error)throw error;
+  if(!data||data.length===0)throw new Error("A batida não foi excluída. Verifique se sua conta possui permissão administrativa.");
+  punches=punches.filter(x=>x.id!==punch.id);
+  render();updateReportButtons();
+  alert("Batida de ponto excluída com sucesso.");
+ }catch(err){
+  console.error("Falha ao excluir batida:",err);
+  alert("Não foi possível excluir a batida: "+(err.message||"erro inesperado"));
+  action.disabled=false;
+ }
+});
+
+$("refreshRequests").onclick=load;
+document.addEventListener("click",async e=>{
+ const action=e.target.closest("[data-review]");if(!action)return;
+ const id=action.dataset.request,decision=action.dataset.review;
+ const note=prompt(decision==="approved"?"Observação da aprovação (opcional):":"Informe o motivo da rejeição:");
+ if(note===null)return;
+ action.disabled=true;
+ try{
+  const {data,error}=await sb.rpc("review_punch_change_request",{p_request_id:id,p_decision:decision,p_review_note:note});
+  if(error)throw error;
+  await load();
+  alert(decision==="approved"?"Solicitação aprovada e batida incluída no espelho.":"Solicitação rejeitada.");
+ }catch(err){console.error(err);alert("Não foi possível concluir a análise: "+(err.message||"erro inesperado"));action.disabled=false}
+});
 async function start(session){
  try{
   const {data,error}=await sb.from("profiles").select("role").eq("user_id",session.user.id).single();
   if(error)throw error;
-  if(data?.role!=="admin"){await sb.auth.signOut();$("msg").textContent="Esta conta não possui acesso administrativo.";$("auth").hidden=false;return}
-  $("who").textContent=session.user.email||"Administrador";$("auth").hidden=true;$("app").hidden=false;await load();
+  if(data?.role!=="admin"){$("boot").hidden=true;$("app").hidden=true;$("auth").hidden=false;$("msg").textContent="Esta conta está conectada, mas não possui permissão para acessar o painel administrativo.";$("password").value="";return}
+  $("who").textContent=session.user.email||"Administrador";$("boot").hidden=true;$("auth").hidden=true;$("app").hidden=false;await load();
  }catch(e){
   console.error("Falha ao validar perfil administrativo:",e);
   $("app").hidden=true;$("auth").hidden=false;
@@ -184,15 +378,20 @@ $("login").addEventListener("submit",async e=>{
   $("msg").textContent=x.message||"Não foi possível entrar. Verifique a conexão e os dados.";
  }finally{$("loginBtn").disabled=false}
 });
-$("refresh").onclick=load;$("seller").onchange=render;$("from").onchange=render;$("to").onchange=render;
+$("refresh").onclick=load;
+$("seller").onchange=()=>{render();updateReportButtons()};
+$("month").onchange=load;$("year").onchange=load;
+$("generatePdf").onclick=()=>generateMonthlyReport(false);
+$("printPdf").onclick=()=>generateMonthlyReport(true);
 $("logout").onclick=async()=>{await sb.auth.signOut();$("app").hidden=true;$("auth").hidden=false};
 $("back").onclick=()=>location.href="./";
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-photo]");if(!b)return;try{const {data,error}=await sb.storage.from("visit-photos").createSignedUrl(b.dataset.photo,90);if(error)throw error;window.open(data.signedUrl,"_blank","noopener")}catch(x){alert("Não foi possível abrir a foto: "+x.message)}});
+const now=new Date();$("month").value=String(now.getMonth()+1);$("year").value=String(now.getFullYear());
 (async()=>{
  for(let i=0;i<40&&!window.supabase?.createClient;i++)await new Promise(r=>setTimeout(r,250));
  if(!initSupabase()){showConnectionError();return}
- try{const {data,error}=await sb.auth.getSession();if(error)throw error;if(data.session)await start(data.session);else $("auth").hidden=false}
- catch(e){console.error("Falha ao restaurar sessão administrativa:",e);$("app").hidden=true;$("auth").hidden=false;$("msg").textContent="Não foi possível restaurar a sessão. Entre novamente."}
+ try{const {data,error}=await sb.auth.getSession();if(error)throw error;if(data.session)await start(data.session);else{$("boot").hidden=true;$("auth").hidden=false}}
+ catch(e){console.error("Falha ao restaurar sessão administrativa:",e);$("boot").hidden=true;$("app").hidden=true;$("auth").hidden=false;$("msg").textContent="Não foi possível restaurar a sessão. Entre novamente."}
 })();
 </script>
 </body></html>
