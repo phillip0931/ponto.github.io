@@ -482,8 +482,6 @@ const save=()=>{
  const uid=currentUser.id;
  saveChain=saveChain.then(async()=>{
   const currentPunches=new Set(S.punches.map(t=>new Date(t).toISOString()));
-  const punchRows=[...currentPunches].filter(punched_at=>!cloudSnapshot.punches.has(punched_at)).map(punched_at=>({user_id:uid,punched_at}));
-  if(punchRows.length){const {error}=await sb.from('punches').insert(punchRows);if(error)throw error}
   const currentVisits=new Map(S.visits.map(v=>[v.id,v]));
   const visitRows=[...currentVisits.values()].map(v=>({
    id:v.id,user_id:uid,client:v.c,reason:v.m||'',notes:v.o||'',
@@ -557,7 +555,15 @@ function tick(){
   $('goal').textContent='Meta semanal: 44h';
   $('fill').style.width=Math.min(100,weekly/(44*H)*100)+'%';
 }
-$('punch').onclick=()=>{S.punches.push(Date.now());save();render()};
+$('punch').onclick=async()=>{
+ const btn=$('punch');if(btn.disabled)return;btn.disabled=true;
+ try{
+  const {error}=await sb.rpc('record_current_punch');if(error)throw error;
+  await loadCloudData();render();
+  $('snote').textContent='Ponto registrado com sucesso.';
+ }catch(err){console.error(err);$('snote').textContent='Não foi possível registrar o ponto. Confira sua conexão e tente novamente.'}
+ finally{btn.disabled=false}
+};
 $('add').onclick=async()=>{
  const d=$('fd').value,t=$('ft').value,reason=$('freason').value.trim(),m=$('msg'),btn=$('add');
  if(!d||!t){m.textContent='Preencha a data e a hora.';return}
