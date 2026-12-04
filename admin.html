@@ -322,7 +322,7 @@ document.addEventListener("click",async e=>{
  if(!action)return;
  const punch=punches.find(x=>x.id===action.dataset.deletePunch);
  if(!punch)return;
- const message="Tem certeza de que deseja excluir esta batida de ponto?\\n\\nFuncionário: "+label(punch.user_id)+"\\nData e horário: "+fmt(punch.punched_at)+"\\n\\nEsta ação não poderá ser desfeita.";
+ const message="Tem certeza de que deseja excluir esta batida de ponto?\n\nFuncionário: "+label(punch.user_id)+"\nData e horário: "+fmt(punch.punched_at)+"\n\nEsta ação não poderá ser desfeita.";
  if(!window.confirm(message))return;
  action.disabled=true;
  try{
