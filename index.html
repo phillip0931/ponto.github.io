@@ -676,14 +676,14 @@ async function xls(){
   const ws=XLSX.utils.aoa_to_sheet([head,...body]);
   ws['!cols']=head.map(h=>({wch:Math.max(10,h.length+2)}));
   for(let i=0;i<R.length;i++){const c=ws[XLSX.utils.encode_cell({r:i+1,c:n+2})];if(c)c.z='[h]:mm'}
-  const rs=XLSX.utils.aoa_to_sheet([['Vendedor (login)',currentUser.email||''],['Dias com registro',R.length],['Total trabalhado (h)',+(T.tot/H).toFixed(2)],['Meta semanal (h)',44],['Gerado em',new Date().toLocaleString('pt-BR')]]);
-  rs['!cols']=[{wch:24},{wch:24}];if(rs.B4)rs.B4.z='[h]:mm'
+  const rs=XLSX.utils.aoa_to_sheet([['Vendedor (login)',currentUser.email||''],['Dias com registro',R.length],['Total trabalhado',Math.round(T.tot/60000)/1440],['Meta semanal (h)',44],['Gerado em',new Date().toLocaleString('pt-BR')]]);
+  rs['!cols']=[{wch:24},{wch:24}];if(rs.B3)rs.B3.z='[h]:mm'
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Registros');XLSX.utils.book_append_sheet(wb,rs,'Resumo');
   const monthlyVisits=S.visits.filter(v=>dkey(v.ini).startsWith(month));
   if(monthlyVisits.length){
-    const vs=XLSX.utils.aoa_to_sheet([['Data','Cliente ou local','Motivo','Chegada','Saída','Duração (h)','Foto','Observações'],...V.map(v=>[new Date(v.ini).toLocaleDateString('pt-BR'),v.c,v.m,hm(v.ini),v.fim?hm(v.fim):'',v.fim?Math.round((v.fim-v.ini)/60000)/1440:'',v.foto?'Sim':'Não',v.o])]);
+    const vs=XLSX.utils.aoa_to_sheet([['Data','Cliente ou local','Motivo','Chegada','Saída','Duração (h)','Foto','Observações'],...monthlyVisits.map(v=>[new Date(v.ini).toLocaleDateString('pt-BR'),v.c,v.m,hm(v.ini),v.fim?hm(v.fim):'',v.fim?Math.round((v.fim-v.ini)/60000)/1440:'',v.foto?'Sim':'Não',v.o])]);
     vs['!cols']=[{wch:12},{wch:28},{wch:30},{wch:10},{wch:10},{wch:12},{wch:8},{wch:40}];
-    for(let i=0;i<V.length;i++){const c=vs[XLSX.utils.encode_cell({r:i+1,c:5})];if(c)c.z='[h]:mm'}
+    for(let i=0;i<monthlyVisits.length;i++){const c=vs[XLSX.utils.encode_cell({r:i+1,c:5})];if(c)c.z='[h]:mm'}
     XLSX.utils.book_append_sheet(wb,vs,'Visitas')}
   return XLSX.write(wb,{type:'array',bookType:'xlsx'});
 }
@@ -710,7 +710,8 @@ async function pdf(){
     if(r.open)doc.text('em aberto',176,y);
     y+=h;
   });
-  if(S.visits.length){
+  const monthlyVisits=S.visits.filter(v=>dkey(v.ini).startsWith(month));
+  if(monthlyVisits.length){
     const toData=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
     const dims=u=>new Promise(r=>{const i=new Image();i.onload=()=>r([i.width,i.height]);i.onerror=()=>r(null);i.src=u});
     doc.addPage();y=20;
@@ -739,12 +740,13 @@ async function pdf(){
 }
 async function go(kind){
   const note=$('snote'),btns=[$('xpdf'),$('xxls')];
-  if(!S.punches.length&&!S.visits.length){note.textContent='Ainda não há registros para compartilhar.';return}
+  const month=selectedMonth();
+  if(!rows().length&&!S.visits.some(v=>dkey(v.ini).startsWith(month))){note.textContent='Não há registros na competência selecionada.';return}
   btns.forEach(b=>b.disabled=true);note.textContent='Gerando arquivo…';
   try{
     await saveChain;await loadCloudData();render();renderV();
     const data=await(kind==='pdf'?pdf():xls());
-    const result=await DL.save({filename:'ponto-'+dkey(Date.now())+'.'+(kind==='pdf'?'pdf':'xlsx'),data});
+    const result=await DL.save({filename:'ponto-'+selectedMonth()+'.'+(kind==='pdf'?'pdf':'xlsx'),data});
     note.textContent=result==='shared'?'Arquivo enviado para compartilhamento.':'Download iniciado.';
   }catch(e){
     const c=e&&e.code;
