@@ -114,7 +114,7 @@ function render(){
  const grouped={};pp.forEach(x=>(grouped[x.user_id+"|"+localDateKey(new Date(x.punched_at))]??=[]).push(Date.parse(x.punched_at)));
  let ms=0;Object.values(grouped).forEach(a=>{a.sort((x,y)=>x-y);for(let i=0;i+1<a.length;i+=2)ms+=a[i+1]-a[i]});
  $("kHours").textContent=Math.floor(ms/3600000)+"h"+String(Math.floor(ms/60000)%60).padStart(2,"0");
- $("punchRows").innerHTML=pp.slice().sort((a,b)=>b.punched_at.localeCompare(a.punched_at)).map(x=>"<tr><td>"+esc(label(x.user_id))+"</td><td>"+fmt(x.punched_at)+"</td><td><div class=\"actions\"><button class=\"secondary\" data-edit-punch=\""+esc(x.id)+"\">Editar</button></div></td></tr>").join("");
+ $("punchRows").innerHTML=pp.slice().sort((a,b)=>b.punched_at.localeCompare(a.punched_at)).map(x=>"<tr><td>"+esc(label(x.user_id))+"</td><td>"+fmt(x.punched_at)+"</td><td><div class=\"actions\"><button class=\"secondary\" data-edit-punch=\""+esc(x.id)+"\">Editar</button><button class=\"danger\" data-delete-punch=\""+esc(x.id)+"\">Excluir</button></div></td></tr>").join("");
  $("punchEmpty").hidden=pp.length>0;
  $("visitRows").innerHTML=vv.slice().sort((a,b)=>b.started_at.localeCompare(a.started_at)).map(x=>"<tr><td>"+esc(label(x.user_id))+"</td><td>"+esc(x.client)+"<small>"+esc(x.reason||"")+"</small></td><td>"+fmt(x.started_at)+(x.ended_at?"<small>Saída: "+fmt(x.ended_at)+"</small>":"<small>Em andamento</small>")+"</td><td>"+(x.photo_path?"<button class='secondary' data-photo='"+esc(x.photo_path)+"'>Abrir</button>":"—")+"</td></tr>").join("");
  $("visitEmpty").hidden=vv.length>0;
@@ -315,6 +315,28 @@ document.addEventListener("click",e=>{
  if(!edit)return;
  const p=punches.find(x=>x.id===edit.dataset.editPunch);
  if(p)openPunchModal(p);
+});
+
+document.addEventListener("click",async e=>{
+ const action=e.target.closest("[data-delete-punch]");
+ if(!action)return;
+ const punch=punches.find(x=>x.id===action.dataset.deletePunch);
+ if(!punch)return;
+ const message="Tem certeza de que deseja excluir esta batida de ponto?\\n\\nFuncionário: "+label(punch.user_id)+"\\nData e horário: "+fmt(punch.punched_at)+"\\n\\nEsta ação não poderá ser desfeita.";
+ if(!window.confirm(message))return;
+ action.disabled=true;
+ try{
+  const {data,error}=await sb.from("punches").delete().eq("id",punch.id).select("id");
+  if(error)throw error;
+  if(!data||data.length===0)throw new Error("A batida não foi excluída. Verifique se sua conta possui permissão administrativa.");
+  punches=punches.filter(x=>x.id!==punch.id);
+  render();updateReportButtons();
+  alert("Batida de ponto excluída com sucesso.");
+ }catch(err){
+  console.error("Falha ao excluir batida:",err);
+  alert("Não foi possível excluir a batida: "+(err.message||"erro inesperado"));
+  action.disabled=false;
+ }
 });
 
 $("refreshRequests").onclick=load;
