@@ -258,7 +258,8 @@ async function generateMonthlyReport(openForPrint){
    let photo=null,photoError="";
    if(visit.photo_path){
     try{photo=await photoAsJpeg(visit.photo_path)}catch(error){console.warn("Não foi possível carregar a foto da visita",visit.id,error);photoError="Foto não disponível para este relatório."}
-   }else photoError="Nenhuma foto anexada.";
+   }else photoError=visit.photo_path?"Foto não disponível para este relatório.":"Nenhuma foto anexada.";
+   if(!photo)textLines.push(...doc.splitTextToSize(photoError,textWidth));
    const imageW=photo?48:0,imageH=photo?Math.min(43,imageW*photo.height/photo.width):0;
    const textH=textLines.length*4.6+3;
    const cardH=Math.max(textH,imageH,13)+12;
@@ -272,8 +273,6 @@ async function generateMonthlyReport(openForPrint){
     const drawW=Math.min(imageW,imageH*photo.width/photo.height);
     const drawH=drawW*photo.height/photo.width;
     doc.addImage(photo.data,"JPEG",right-drawW-4,y+5,drawW,drawH);
-   }else{
-    doc.setTextColor(120,120,120);doc.text(photoError,right-4,y+9,{align:"right"});doc.setTextColor(0,0,0);
    }
    y+=cardH+5;
   }
