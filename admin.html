@@ -63,16 +63,15 @@ main{max-width:1180px;margin:26px auto;padding:0 18px 48px}.top{display:flex;jus
 <div class="kpi"><span>Visitas no período</span><strong id="kVisits">—</strong></div>
 <div class="kpi"><span>Horas registradas</span><strong id="kHours">—</strong></div>
 </div>
+<div class="columns">
+<section class="panel"><div class="section-head"><h2>Registros de ponto</h2></div><div class="table-wrap"><table><thead><tr><th>Vendedor</th><th>Data e hora</th><th>Ações</th></tr></thead><tbody id="punchRows"></tbody></table></div><div id="punchEmpty" class="empty" hidden>Nenhum ponto encontrado neste período.</div></section>
+<section class="panel"><h2>Visitas realizadas</h2><div class="table-wrap"><table><thead><tr><th>Vendedor</th><th>Cliente / motivo</th><th>Chegada / saída</th><th>Foto</th></tr></thead><tbody id="visitRows"></tbody></table></div><div id="visitEmpty" class="empty" hidden>Nenhuma visita encontrada neste período.</div></section>
 <section class="panel wide" style="margin-bottom:16px">
 <div class="section-head"><h2>Solicitações de correção de ponto</h2><button class="secondary" id="refreshRequests">Atualizar solicitações</button></div>
 <p class="sub">Aprovar inclui a batida no espelho oficial. Rejeitar mantém os registros de ponto sem alteração.</p>
 <div class="table-wrap"><table><thead><tr><th>Vendedor</th><th>Data e hora solicitadas</th><th>Justificativa</th><th>Status</th><th>Ações</th></tr></thead><tbody id="requestRows"></tbody></table></div>
 <div id="requestEmpty" class="empty" hidden>Nenhuma solicitação de correção.</div>
 </section>
-<div class="columns">
-<section class="panel"><div class="section-head"><h2>Registros de ponto</h2></div><div class="table-wrap"><table><thead><tr><th>Vendedor</th><th>Data e hora</th><th>Ações</th></tr></thead><tbody id="punchRows"></tbody></table></div><div id="punchEmpty" class="empty" hidden>Nenhum ponto encontrado neste período.</div></section>
-<section class="panel"><h2>Visitas realizadas</h2><div class="table-wrap"><table><thead><tr><th>Vendedor</th><th>Cliente / motivo</th><th>Chegada / saída</th><th>Foto</th></tr></thead><tbody id="visitRows"></tbody></table></div><div id="visitEmpty" class="empty" hidden>Nenhuma visita encontrada neste período.</div></section>
-<section class="panel wide audit"><h2>Auditoria de alterações administrativas</h2><div class="table-wrap"><table><thead><tr><th>Quando</th><th>Responsável</th><th>Tabela / ação</th><th>Registro</th></tr></thead><tbody id="auditRows"></tbody></table></div><div id="auditEmpty" class="empty" hidden>Nenhuma alteração administrativa registrada.</div></section>
 </div>
 </main></div>
 <div id="punchModal" class="modal-backdrop" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="punchModalTitle"><h2 id="punchModalTitle">Editar registro de ponto</h2><form id="punchForm"><input id="punchId" type="hidden"><p id="punchSellerLabel" class="sub"></p><label class="field">Data e horário<input id="punchDateTime" type="datetime-local" required></label><div class="modal-actions"><button type="button" class="secondary" id="cancelPunch">Cancelar</button><button type="submit" id="savePunch">Salvar ponto</button></div><div id="punchMsg" role="status"></div></form></section></div>
@@ -85,7 +84,7 @@ let sb;
 function initSupabase(){
  if(!window.supabase?.createClient)return false;
  try{
-  sb=window.supabase.createClient(SUPABASE_URL,KEY);
+  sb=window.supabase.createClient(SUPABASE_URL,KEY,{auth:{storageKey:"ponto-auth-v1",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   return true;
  }catch(e){console.error("Falha ao iniciar Supabase:",e);return false}
 }
@@ -94,7 +93,7 @@ function showConnectionError(){
  $("msg").textContent="Não foi possível carregar a conexão com o banco. Verifique a internet e atualize a página.";
 }
 
-let users=[],punches=[],visits=[],audits=[],requests=[];
+let users=[],punches=[],visits=[],requests=[];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=t=>new Date(t).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});
 const label=id=>users.find(u=>u.user_id===id)?.email||id.slice(0,8);
@@ -110,7 +109,7 @@ function filtered(rows,key){const id=$("seller").value;return rows.filter(x=>!id
 function updateReportButtons(){const enabled=!!users.find(u=>u.user_id===$("seller").value);$("generatePdf").disabled=!enabled;$("printPdf").disabled=!enabled}
 function render(){
  const pp=filtered(punches,"punched_at"),vv=filtered(visits,"started_at");
- $("kSellers").textContent=users.filter(u=>u.role==="seller").length;
+ $("kSellers").textContent=users.length;
  $("kPunches").textContent=pp.length;$("kVisits").textContent=vv.length;
  const grouped={};pp.forEach(x=>(grouped[x.user_id+"|"+localDateKey(new Date(x.punched_at))]??=[]).push(Date.parse(x.punched_at)));
  let ms=0;Object.values(grouped).forEach(a=>{a.sort((x,y)=>x-y);for(let i=0;i+1<a.length;i+=2)ms+=a[i+1]-a[i]});
@@ -119,8 +118,6 @@ function render(){
  $("punchEmpty").hidden=pp.length>0;
  $("visitRows").innerHTML=vv.slice().sort((a,b)=>b.started_at.localeCompare(a.started_at)).map(x=>"<tr><td>"+esc(label(x.user_id))+"</td><td>"+esc(x.client)+"<small>"+esc(x.reason||"")+"</small></td><td>"+fmt(x.started_at)+(x.ended_at?"<small>Saída: "+fmt(x.ended_at)+"</small>":"<small>Em andamento</small>")+"</td><td>"+(x.photo_path?"<button class='secondary' data-photo='"+esc(x.photo_path)+"'>Abrir</button>":"—")+"</td></tr>").join("");
  $("visitEmpty").hidden=vv.length>0;
- $("auditRows").innerHTML=audits.slice().sort((a,b)=>b.created_at.localeCompare(a.created_at)).map(x=>"<tr><td>"+fmt(x.created_at)+"</td><td>"+esc(label(x.actor_id))+"</td><td>"+esc(x.table_name)+" · "+esc(x.operation)+"</td><td>"+esc(x.record_id.slice(0,8))+"</td></tr>").join("");
- $("auditEmpty").hidden=audits.length>0;
   const statusName={pending:"Pendente",approved:"Aprovada",rejected:"Rejeitada"};
   const ordered=requests.slice().sort((a,b)=>(a.status==="pending"?0:1)-(b.status==="pending"?0:1)||b.created_at.localeCompare(a.created_at));
   $("requestRows").innerHTML=ordered.map(r=>"<tr><td>"+esc(label(r.user_id))+"</td><td>"+fmt(r.requested_punched_at)+"</td><td>"+esc(r.reason)+(r.review_note?"<small>Retorno: "+esc(r.review_note)+"</small>":"")+"</td><td><span class='pill'>"+statusName[r.status]+"</span></td><td>"+(r.status==="pending"?"<div class='actions'><button data-review='approved' data-request='"+esc(r.id)+"'>Aprovar</button><button class='danger' data-review='rejected' data-request='"+esc(r.id)+"'>Rejeitar</button></div>":"—")+"</td></tr>").join("");
@@ -131,16 +128,15 @@ async function load(){
  $("refresh").disabled=true;
  try{
   const bounds=monthBounds();
-  const [u,p,v,a,rq]=await Promise.all([
+  const [u,p,v,rq]=await Promise.all([
    sb.from("profiles").select("user_id,email,role").order("email"),
    sb.from("punches").select("id,user_id,punched_at").gte("punched_at",bounds.start).lt("punched_at",bounds.end).order("punched_at",{ascending:false}).limit(10000),
    sb.from("visits").select("id,user_id,client,reason,notes,started_at,ended_at,photo_path").gte("started_at",bounds.start).lt("started_at",bounds.end).order("started_at",{ascending:false}).limit(10000),
-   sb.from("admin_audit_logs").select("id,actor_id,table_name,record_id,operation,created_at").order("created_at",{ascending:false}).limit(200),
    sb.from("punch_change_requests").select("id,user_id,requested_punched_at,reason,status,review_note,created_at,reviewed_at").order("created_at",{ascending:false}).limit(500)
   ]);
-  for(const r of [u,p,v,a,rq])if(r.error)throw r.error;
-  users=u.data||[];punches=p.data||[];visits=v.data||[];audits=a.data||[];requests=rq.data||[];
-  const sel=$("seller"),old=sel.value;sel.innerHTML='<option value="">Todos os vendedores</option>'+users.filter(x=>x.role==="seller").map(x=>'<option value="'+esc(x.user_id)+'">'+esc(x.email||x.user_id)+'</option>').join("");sel.value=old;
+  for(const r of [u,p,v,rq])if(r.error)throw r.error;
+  users=u.data||[];punches=p.data||[];visits=v.data||[];requests=rq.data||[];
+  const sel=$("seller"),old=sel.value;sel.innerHTML='<option value="">Todos os vendedores</option>'+users.map(x=>'<option value="'+esc(x.user_id)+'">'+esc(x.email||x.user_id)+'</option>').join("");sel.value=old;
   render();updateReportButtons();
  }catch(e){$("updated").textContent="Erro ao carregar: "+e.message;console.error(e)}
  finally{$("refresh").disabled=false}
@@ -253,7 +249,7 @@ async function start(session){
  try{
   const {data,error}=await sb.from("profiles").select("role").eq("user_id",session.user.id).single();
   if(error)throw error;
-  if(data?.role!=="admin"){await sb.auth.signOut();$("msg").textContent="Esta conta não possui acesso administrativo.";$("auth").hidden=false;return}
+  if(data?.role!=="admin"){$("app").hidden=true;$("auth").hidden=false;$("msg").textContent="Esta conta está conectada, mas não possui permissão para acessar o painel administrativo.";$("password").value="";return}
   $("who").textContent=session.user.email||"Administrador";$("auth").hidden=true;$("app").hidden=false;await load();
  }catch(e){
   console.error("Falha ao validar perfil administrativo:",e);
