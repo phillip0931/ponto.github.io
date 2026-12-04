@@ -53,9 +53,9 @@ main{max-width:1180px;margin:26px auto;padding:0 18px 48px}.top{display:flex;jus
 <div class="top"><div><h1>Visão geral da equipe</h1><p class="sub">Acompanhamento de jornada, visitas e registros da equipe.</p></div><span class="pill" id="updated">Atualizando dados…</span></div>
 <div class="filters">
 <label class="field">Vendedor<select id="seller"><option value="">Todos os vendedores</option></select></label>
-<label class="field">De<input id="from" type="date"></label>
-<label class="field">Até<input id="to" type="date"></label>
-<button id="refresh">Atualizar</button>
+<label class="field">Mês<select id="month"><option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option><option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option><option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option><option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option></select></label>
+<label class="field">Ano<input id="year" type="number" min="2020" max="2100" step="1"></label>
+<button id="refresh">Atualizar</button><button id="generatePdf" disabled>Gerar PDF</button><button id="printPdf" class="secondary" disabled>Imprimir espelho</button>
 </div>
 <div class="grid">
 <div class="kpi"><span>Vendedores cadastrados</span><strong id="kSellers">—</strong></div>
@@ -70,6 +70,7 @@ main{max-width:1180px;margin:26px auto;padding:0 18px 48px}.top{display:flex;jus
 </div>
 </main></div>
 <div id="punchModal" class="modal-backdrop" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="punchModalTitle"><h2 id="punchModalTitle">Editar registro de ponto</h2><form id="punchForm"><input id="punchId" type="hidden"><p id="punchSellerLabel" class="sub"></p><label class="field">Data e horário<input id="punchDateTime" type="datetime-local" required></label><div class="modal-actions"><button type="button" class="secondary" id="cancelPunch">Cancelar</button><button type="submit" id="savePunch">Salvar ponto</button></div><div id="punchMsg" role="status"></div></form></section></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const SUPABASE_URL="https://nafifpkbhfyakekuyvlz.supabase.co";
@@ -91,8 +92,9 @@ let users=[],punches=[],visits=[],audits=[];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=t=>new Date(t).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});
 const label=id=>users.find(u=>u.user_id===id)?.email||id.slice(0,8);
-function range(rows,key){const a=$("from").value,b=$("to").value;return rows.filter(x=>{const d=new Date(x[key]).toISOString().slice(0,10);return(!a||d>=a)&&(!b||d<=b)})}
-function filtered(rows,key){const id=$("seller").value;return range(rows,key).filter(x=>!id||x.user_id===id)}
+function monthBounds(){const y=Number($("year").value),m=Number($("month").value);return {start:new Date(y,m-1,1).toISOString(),end:new Date(y,m,1).toISOString()}}
+function filtered(rows,key){const id=$("seller").value;return rows.filter(x=>!id||x.user_id===id)}
+function updateReportButtons(){const enabled=!!users.find(u=>u.user_id===$("seller").value);$("generatePdf").disabled=!enabled;$("printPdf").disabled=!enabled}
 function render(){
  const pp=filtered(punches,"punched_at"),vv=filtered(visits,"started_at");
  $("kSellers").textContent=users.filter(u=>u.role==="seller").length;
@@ -111,20 +113,50 @@ function render(){
 async function load(){
  $("refresh").disabled=true;
  try{
+  const bounds=monthBounds();
   const [u,p,v,a]=await Promise.all([
    sb.from("profiles").select("user_id,email,role").order("email"),
-   sb.from("punches").select("id,user_id,punched_at").order("punched_at",{ascending:false}).limit(3000),
-   sb.from("visits").select("id,user_id,client,reason,notes,started_at,ended_at,photo_path").order("started_at",{ascending:false}).limit(2000),
+   sb.from("punches").select("id,user_id,punched_at").gte("punched_at",bounds.start).lt("punched_at",bounds.end).order("punched_at",{ascending:false}).limit(10000),
+   sb.from("visits").select("id,user_id,client,reason,notes,started_at,ended_at,photo_path").gte("started_at",bounds.start).lt("started_at",bounds.end).order("started_at",{ascending:false}).limit(10000),
    sb.from("admin_audit_logs").select("id,actor_id,table_name,record_id,operation,created_at").order("created_at",{ascending:false}).limit(200)
   ]);
   for(const r of [u,p,v,a])if(r.error)throw r.error;
   users=u.data||[];punches=p.data||[];visits=v.data||[];audits=a.data||[];
   const sel=$("seller"),old=sel.value;sel.innerHTML='<option value="">Todos os vendedores</option>'+users.map(x=>'<option value="'+esc(x.user_id)+'">'+esc(x.email||x.user_id)+'</option>').join("");sel.value=old;
-  render();
+  render();updateReportButtons();
  }catch(e){$("updated").textContent="Erro ao carregar: "+e.message;console.error(e)}
  finally{$("refresh").disabled=false}
 }
 
+function localDateKey(date){const p=n=>String(n).padStart(2,"0");return date.getFullYear()+"-"+p(date.getMonth()+1)+"-"+p(date.getDate())}
+function hoursLabel(ms){const mins=Math.round(Math.max(0,ms)/60000);return Math.floor(mins/60)+"h"+String(mins%60).padStart(2,"0")}
+function generateMonthlyReport(openForPrint){
+ const userId=$("seller").value,person=users.find(u=>u.user_id===userId);
+ if(!person){alert("Selecione um funcionário para gerar o espelho.");return}
+ if(!window.jspdf||!window.jspdf.jsPDF){alert("Não foi possível carregar o gerador de PDF. Atualize a página e tente novamente.");return}
+ const year=Number($("year").value),month=Number($("month").value),first=new Date(year,month-1,1),daysInMonth=new Date(year,month,0).getDate();
+ const monthName=first.toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
+ const selected=punches.filter(p=>p.user_id===userId).slice().sort((a,b)=>Date.parse(a.punched_at)-Date.parse(b.punched_at)),byDay={};
+ selected.forEach(p=>{const d=new Date(p.punched_at),key=localDateKey(d);(byDay[key]||(byDay[key]=[])).push(d)});
+ const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});let y=18,totalMs=0,daysWorked=0,incomplete=0;const left=14,right=196,bottom=282;
+ function tableHead(){doc.setFont("helvetica","bold");doc.setFontSize(8);doc.text("DATA",left,y);doc.text("REGISTROS DO DIA",48,y);doc.text("TOTAL",157,y);doc.text("OCORRÊNCIA",177,y);doc.line(left,y+2,right,y+2);y+=7;doc.setFont("helvetica","normal")}
+ doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text("ESPELHO DE PONTO",left,y);y+=8;
+ doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text("Empresa: Resgatécnica",left,y);y+=5;doc.text("Funcionário: "+(person.email||person.user_id),left,y);y+=5;doc.text("Competência: "+monthName,left,y);y+=5;doc.text("Gerado em: "+new Date().toLocaleString("pt-BR"),left,y);y+=9;tableHead();
+ for(let day=1;day<=daysInMonth;day++){
+  const date=new Date(year,month-1,day),key=localDateKey(date),list=byDay[key]||[];let worked=0;
+  for(let i=0;i+1<list.length;i+=2)worked+=list[i+1]-list[i];
+  totalMs+=worked;if(list.length)daysWorked++;const odd=list.length%2===1;if(odd)incomplete++;
+  const times=list.map(d=>d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})).join(" | ")||"—";
+  const lines=doc.splitTextToSize(times,103),occ=odd?"Registro incompleto":(list.length?"":"Sem batidas"),occLines=doc.splitTextToSize(occ,27),height=Math.max(8,lines.length*4+3,occLines.length*4+3);
+  if(y+height>bottom){doc.addPage();y=18;tableHead()}
+  doc.setFontSize(8);doc.text(date.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"}),left,y);doc.text(lines,48,y);doc.text(hoursLabel(worked),157,y);doc.text(occLines,177,y);y+=height;doc.setDrawColor(225,230,236);doc.line(left,y-2,right,y-2);
+ }
+ if(y+27>bottom){doc.addPage();y=18}
+ y+=5;doc.setFont("helvetica","bold");doc.setFontSize(9);doc.text("RESUMO DA COMPETÊNCIA",left,y);y+=6;doc.setFont("helvetica","normal");doc.text("Dias com registros: "+daysWorked+" de "+daysInMonth,left,y);y+=5;doc.text("Dias com registro incompleto: "+incomplete,left,y);y+=5;doc.setFont("helvetica","bold");doc.text("Total registrado: "+hoursLabel(totalMs),left,y);
+ const pages=doc.internal.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.text("Página "+i+" de "+pages,196,290,{align:"right"})}
+ const safe=(person.email||"funcionario").replace(/[^a-z0-9_-]+/gi,"_"),filename="espelho_ponto_"+safe+"_"+year+"-"+String(month).padStart(2,"0")+".pdf";
+ if(openForPrint){doc.autoPrint();window.open(doc.output("bloburl"),"_blank","noopener")}else doc.save(filename);
+}
 function localDateTimeValue(value){
  const d=new Date(value);const pad=n=>String(n).padStart(2,"0");
  return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes());
@@ -184,10 +216,15 @@ $("login").addEventListener("submit",async e=>{
   $("msg").textContent=x.message||"Não foi possível entrar. Verifique a conexão e os dados.";
  }finally{$("loginBtn").disabled=false}
 });
-$("refresh").onclick=load;$("seller").onchange=render;$("from").onchange=render;$("to").onchange=render;
+$("refresh").onclick=load;
+$("seller").onchange=()=>{render();updateReportButtons()};
+$("month").onchange=load;$("year").onchange=load;
+$("generatePdf").onclick=()=>generateMonthlyReport(false);
+$("printPdf").onclick=()=>generateMonthlyReport(true);
 $("logout").onclick=async()=>{await sb.auth.signOut();$("app").hidden=true;$("auth").hidden=false};
 $("back").onclick=()=>location.href="./";
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-photo]");if(!b)return;try{const {data,error}=await sb.storage.from("visit-photos").createSignedUrl(b.dataset.photo,90);if(error)throw error;window.open(data.signedUrl,"_blank","noopener")}catch(x){alert("Não foi possível abrir a foto: "+x.message)}});
+const now=new Date();$("month").value=String(now.getMonth()+1);$("year").value=String(now.getFullYear());
 (async()=>{
  for(let i=0;i<40&&!window.supabase?.createClient;i++)await new Promise(r=>setTimeout(r,250));
  if(!initSupabase()){showConnectionError();return}
