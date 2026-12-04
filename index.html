@@ -677,7 +677,7 @@ async function xls(){
   ws['!cols']=head.map(h=>({wch:Math.max(10,h.length+2)}));
   for(let i=0;i<R.length;i++){const c=ws[XLSX.utils.encode_cell({r:i+1,c:n+2})];if(c)c.z='[h]:mm'}
   const rs=XLSX.utils.aoa_to_sheet([['Vendedor (login)',currentUser.email||''],['Dias com registro',R.length],['Total trabalhado (h)',+(T.tot/H).toFixed(2)],['Meta semanal (h)',44],['Gerado em',new Date().toLocaleString('pt-BR')]]);
-  rs['!cols']=[{wch:24},{wch:24}];if(rs.B3)rs.B3.z='[h]:mm'
+  rs['!cols']=[{wch:24},{wch:24}];if(rs.B4)rs.B4.z='[h]:mm'
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Registros');XLSX.utils.book_append_sheet(wb,rs,'Resumo');
   const monthlyVisits=S.visits.filter(v=>dkey(v.ini).startsWith(month));
   if(monthlyVisits.length){
