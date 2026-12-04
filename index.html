@@ -685,7 +685,7 @@ function holidayName(key){
  return fixed[key]||'';
 }
 function selectedMonth(){return $('competencia').value||dkey(Date.now()).slice(0,7)}
-function rows(){const days=byDay(),month=selectedMonth();return Object.keys(days).filter(k=>k.startsWith(month)).sort().map(k=>{const l=days[k],open=l.length%2===1,w=worked(l,false);return{l,open,w,date:new Date(l[0])}})}
+function rows(){const days=byDay(),month=selectedMonth();return Object.keys(days).filter(k=>k.startsWith(month)).sort().map(k=>{const l=days[k],open=l.length%2===1,w=worked(l,false);return{l,open,w,date:new Date(l[0]),key:k}})}
 const totals=R=>({tot:R.reduce((s,r)=>s+r.w,0)});
 const wd=d=>d.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','');
 async function xls(){
