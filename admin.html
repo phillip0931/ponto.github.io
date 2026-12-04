@@ -92,7 +92,14 @@ let users=[],punches=[],visits=[],audits=[];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=t=>new Date(t).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});
 const label=id=>users.find(u=>u.user_id===id)?.email||id.slice(0,8);
-function monthBounds(){const y=Number($("year").value),m=Number($("month").value);return {start:new Date(y,m-1,1).toISOString(),end:new Date(y,m,1).toISOString()}}
+function monthBounds(){
+ const y=Number($("year").value),m=Number($("month").value),pad=n=>String(n).padStart(2,"0");
+ const next=new Date(Date.UTC(y,m,1));
+ const endYear=next.getUTCFullYear(),endMonth=next.getUTCMonth()+1;
+ const start=new Date(y+"-"+pad(m)+"-01T00:00:00-03:00");
+ const end=new Date(endYear+"-"+pad(endMonth)+"-01T00:00:00-03:00");
+ return {start:start.toISOString(),end:end.toISOString()};
+}
 function filtered(rows,key){const id=$("seller").value;return rows.filter(x=>!id||x.user_id===id)}
 function updateReportButtons(){const enabled=!!users.find(u=>u.user_id===$("seller").value);$("generatePdf").disabled=!enabled;$("printPdf").disabled=!enabled}
 function render(){
@@ -122,20 +129,26 @@ async function load(){
   ]);
   for(const r of [u,p,v,a])if(r.error)throw r.error;
   users=u.data||[];punches=p.data||[];visits=v.data||[];audits=a.data||[];
-  const sel=$("seller"),old=sel.value;sel.innerHTML='<option value="">Todos os vendedores</option>'+users.map(x=>'<option value="'+esc(x.user_id)+'">'+esc(x.email||x.user_id)+'</option>').join("");sel.value=old;
+  const sel=$("seller"),old=sel.value;sel.innerHTML='<option value="">Todos os vendedores</option>'+users.filter(x=>x.role==="seller").map(x=>'<option value="'+esc(x.user_id)+'">'+esc(x.email||x.user_id)+'</option>').join("");sel.value=old;
   render();updateReportButtons();
  }catch(e){$("updated").textContent="Erro ao carregar: "+e.message;console.error(e)}
  finally{$("refresh").disabled=false}
 }
 
-function localDateKey(date){const p=n=>String(n).padStart(2,"0");return date.getFullYear()+"-"+p(date.getMonth()+1)+"-"+p(date.getDate())}
+function localDateKey(date){
+ const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date);
+ const get=t=>parts.find(p=>p.type===t).value;
+ return get("year")+"-"+get("month")+"-"+get("day");
+}
+function saoPauloTime(date){return date.toLocaleTimeString("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit"})}
+function saoPauloDate(date,options){return date.toLocaleDateString("pt-BR",{...options,timeZone:"America/Sao_Paulo"})}
 function hoursLabel(ms){const mins=Math.round(Math.max(0,ms)/60000);return Math.floor(mins/60)+"h"+String(mins%60).padStart(2,"0")}
 function generateMonthlyReport(openForPrint){
  const userId=$("seller").value,person=users.find(u=>u.user_id===userId);
  if(!person){alert("Selecione um funcionário para gerar o espelho.");return}
  if(!window.jspdf||!window.jspdf.jsPDF){alert("Não foi possível carregar o gerador de PDF. Atualize a página e tente novamente.");return}
  const year=Number($("year").value),month=Number($("month").value),first=new Date(year,month-1,1),daysInMonth=new Date(year,month,0).getDate();
- const monthName=first.toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
+ const monthName=saoPauloDate(first,{month:"long",year:"numeric"});
  const selected=punches.filter(p=>p.user_id===userId).slice().sort((a,b)=>Date.parse(a.punched_at)-Date.parse(b.punched_at)),byDay={};
  selected.forEach(p=>{const d=new Date(p.punched_at),key=localDateKey(d);(byDay[key]||(byDay[key]=[])).push(d)});
  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});let y=18,totalMs=0,daysWorked=0,incomplete=0;const left=14,right=196,bottom=282;
@@ -146,10 +159,10 @@ function generateMonthlyReport(openForPrint){
   const date=new Date(year,month-1,day),key=localDateKey(date),list=byDay[key]||[];let worked=0;
   for(let i=0;i+1<list.length;i+=2)worked+=list[i+1]-list[i];
   totalMs+=worked;if(list.length)daysWorked++;const odd=list.length%2===1;if(odd)incomplete++;
-  const times=list.map(d=>d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})).join(" | ")||"—";
+  const times=list.map(d=>saoPauloTime(d)).join(" | ")||"—";
   const lines=doc.splitTextToSize(times,103),occ=odd?"Registro incompleto":(list.length?"":"Sem batidas"),occLines=doc.splitTextToSize(occ,27),height=Math.max(8,lines.length*4+3,occLines.length*4+3);
   if(y+height>bottom){doc.addPage();y=18;tableHead()}
-  doc.setFontSize(8);doc.text(date.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"}),left,y);doc.text(lines,48,y);doc.text(hoursLabel(worked),157,y);doc.text(occLines,177,y);y+=height;doc.setDrawColor(225,230,236);doc.line(left,y-2,right,y-2);
+  doc.setFontSize(8);doc.text(saoPauloDate(date,{weekday:"short",day:"2-digit",month:"2-digit"}),left,y);doc.text(lines,48,y);doc.text(hoursLabel(worked),157,y);doc.text(occLines,177,y);y+=height;doc.setDrawColor(225,230,236);doc.line(left,y-2,right,y-2);
  }
  if(y+27>bottom){doc.addPage();y=18}
  y+=5;doc.setFont("helvetica","bold");doc.setFontSize(9);doc.text("RESUMO DA COMPETÊNCIA",left,y);y+=6;doc.setFont("helvetica","normal");doc.text("Dias com registros: "+daysWorked+" de "+daysInMonth,left,y);y+=5;doc.text("Dias com registro incompleto: "+incomplete,left,y);y+=5;doc.setFont("helvetica","bold");doc.text("Total registrado: "+hoursLabel(totalMs),left,y);
