@@ -106,7 +106,7 @@ function render(){
  const pp=filtered(punches,"punched_at"),vv=filtered(visits,"started_at");
  $("kSellers").textContent=users.filter(u=>u.role==="seller").length;
  $("kPunches").textContent=pp.length;$("kVisits").textContent=vv.length;
- const grouped={};pp.forEach(x=>(grouped[x.user_id+"|"+new Date(x.punched_at).toISOString().slice(0,10)]??=[]).push(Date.parse(x.punched_at)));
+ const grouped={};pp.forEach(x=>(grouped[x.user_id+"|"+localDateKey(new Date(x.punched_at))]??=[]).push(Date.parse(x.punched_at)));
  let ms=0;Object.values(grouped).forEach(a=>{a.sort((x,y)=>x-y);for(let i=0;i+1<a.length;i+=2)ms+=a[i+1]-a[i]});
  $("kHours").textContent=Math.floor(ms/3600000)+"h"+String(Math.floor(ms/60000)%60).padStart(2,"0");
  $("punchRows").innerHTML=pp.slice().sort((a,b)=>b.punched_at.localeCompare(a.punched_at)).map(x=>"<tr><td>"+esc(label(x.user_id))+"</td><td>"+fmt(x.punched_at)+"</td><td><div class=\"actions\"><button class=\"secondary\" data-edit-punch=\""+esc(x.id)+"\">Editar</button></div></td></tr>").join("");
