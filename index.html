@@ -472,7 +472,7 @@ button:active,.btn:active,.quick-link:active{transform:scale(.985)}
 <script>
 const SUPABASE_URL="https://nafifpkbhfyakekuyvlz.supabase.co";
 const SUPABASE_KEY="sb_publishable_K-t2c0gFpT8mB-GreCG2lw_ZLqOz_cB";
-const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{storageKey:"ponto-auth-v1",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let currentUser=null,cloudReady=false,saveChain=Promise.resolve(),syncError=null;
 let cloudSnapshot={punches:new Set(),visits:new Map()};
 const K='ponto:v1';
