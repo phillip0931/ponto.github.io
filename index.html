@@ -420,13 +420,14 @@ button:active,.btn:active,.quick-link:active{transform:scale(.985)}
     <div class="sum"><span id="wk" class="num"></span><span id="goal" class="num" style="color:var(--mu)"></span></div>
     <div class="bar" aria-hidden="true"><i id="fill"></i></div>
     <details>
-      <summary>Esqueceu de registrar?</summary>
+      <summary>Esqueceu de bater o ponto? Solicite uma correção</summary>
       <div class="form">
         <label>Data<input type="date" id="fd"></label>
         <label>Hora<input type="time" id="ft"></label>
-        <button class="btn" id="add" type="button">Adicionar registro</button>
+        <label class="w">Justificativa<textarea id="freason" maxlength="500" rows="3" placeholder="Explique por que precisa corrigir o registro."></textarea></label>
+        <button class="btn" id="add" type="button">Enviar solicitação</button>
       </div>
-      <p class="msg" id="msg" role="status"></p>
+      <p class="msg" id="msg" role="status"></p><div id="myRequests" aria-live="polite"></div>
     </details>
   </section>
 
@@ -481,8 +482,8 @@ const save=()=>{
  const uid=currentUser.id;
  saveChain=saveChain.then(async()=>{
   const currentPunches=new Set(S.punches.map(t=>new Date(t).toISOString()));
-  const punchRows=[...currentPunches].map(punched_at=>({user_id:uid,punched_at}));
-  if(punchRows.length){const {error}=await sb.from('punches').upsert(punchRows,{onConflict:'user_id,punched_at'});if(error)throw error}
+  const punchRows=[...currentPunches].filter(punched_at=>!cloudSnapshot.punches.has(punched_at)).map(punched_at=>({user_id:uid,punched_at}));
+  if(punchRows.length){const {error}=await sb.from('punches').insert(punchRows);if(error)throw error}
   const currentVisits=new Map(S.visits.map(v=>[v.id,v]));
   const visitRows=[...currentVisits.values()].map(v=>({
    id:v.id,user_id:uid,client:v.c,reason:v.m||'',notes:v.o||'',
@@ -530,7 +531,7 @@ function render(){
   b.textContent='Registrar '+label(list.length).toLowerCase();
   b.className='punch '+(open?'out':'in');
   $('status').innerHTML=open?'Em expediente desde <b class="num">'+hm(list[list.length-1])+'</b>':(list.length?'Fora do expediente':'Nenhum registro hoje');
-  $('today').innerHTML=list.length?list.map((t,i)=>'<div class="row"><span class="t">'+hm(t)+'</span><span class="l">'+label(i)+'</span><button class="x" data-t="'+t+'" aria-label="Remover registro das '+hm(t)+'">Remover</button></div>').join(''):'<p class="empty">Toque no botão acima para registrar a entrada.</p>';
+  $('today').innerHTML=list.length?list.map((t,i)=>'<div class="row"><span class="t">'+hm(t)+'</span><span class="l">'+label(i)+'</span></div>').join(''):'<p class="empty">Toque no botão acima para registrar a entrada.</p>';
   tick();
   // histórico
   const selected=$('competencia').value||dkey(Date.now()).slice(0,7);
@@ -557,18 +558,30 @@ function tick(){
   $('fill').style.width=Math.min(100,weekly/(44*H)*100)+'%';
 }
 $('punch').onclick=()=>{S.punches.push(Date.now());save();render()};
-$('today').onclick=async e=>{const t=e.target.closest('[data-t]');if(!t)return;const v=Number(t.dataset.t),i=S.punches.indexOf(v);if(i<0)return;
- t.disabled=true;try{await saveChain;if(syncError)throw syncError;const {error}=await sb.from('punches').delete().eq('user_id',currentUser.id).eq('punched_at',new Date(v).toISOString());if(error)throw error;S.punches.splice(i,1);cloudSnapshot.punches.delete(new Date(v).toISOString());render()}catch(err){console.error(err);$('snote').textContent='Não foi possível remover o registro. Tente novamente.';t.disabled=false}
+$('add').onclick=async()=>{
+ const d=$('fd').value,t=$('ft').value,reason=$('freason').value.trim(),m=$('msg'),btn=$('add');
+ if(!d||!t){m.textContent='Preencha a data e a hora.';return}
+ if(reason.length<5){m.textContent='Informe uma justificativa com pelo menos 5 caracteres.';return}
+ const ts=new Date(d+'T'+t).getTime();
+ if(!Number.isFinite(ts)||ts>Date.now()){m.textContent='Informe uma data e hora válidas, que não estejam no futuro.';return}
+ if(S.punches.includes(ts)){m.textContent='Já existe um registro nesse horário.';return}
+ btn.disabled=true;m.textContent='Enviando solicitação…';
+ try{
+  const {error}=await sb.from('punch_change_requests').insert({user_id:currentUser.id,requested_punched_at:new Date(ts).toISOString(),reason});
+  if(error)throw error;
+  $('ft').value='';$('freason').value='';m.textContent='Solicitação enviada. O ponto só será incluído após aprovação do administrador.';
+  await loadMyPunchRequests();
+ }catch(err){console.error(err);m.textContent='Não foi possível enviar: '+(err.message||'verifique a conexão e tente novamente.')}
+ finally{btn.disabled=false}
 };
-$('add').onclick=()=>{
-  const d=$('fd').value,t=$('ft').value,m=$('msg');
-  if(!d||!t){m.textContent='Preencha a data e a hora.';return}
-  const ts=new Date(d+'T'+t).getTime();
-  if(!Number.isFinite(ts)){m.textContent='Data ou hora inválida.';return}
-  if(ts>Date.now()){m.textContent='Não é possível registrar um horário no futuro.';return}
-  if(S.punches.includes(ts)){m.textContent='Já existe um registro nesse horário.';return}
-  S.punches.push(ts);save();m.textContent='';$('ft').value='';render();
-};
+async function loadMyPunchRequests(){
+ const box=$('myRequests');if(!box||!currentUser)return;
+ const {data,error}=await sb.from('punch_change_requests').select('id,requested_punched_at,reason,status,review_note,created_at').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(20);
+ if(error){box.textContent='Não foi possível carregar suas solicitações.';console.error(error);return}
+ const names={pending:'Aguardando análise',approved:'Aprovada',rejected:'Rejeitada'};
+ const rows=data||[];
+ box.innerHTML='<h3>Minhas solicitações</h3>'+(rows.length?rows.map(r=>'<p class="request-item"><b>'+names[r.status]+'</b> · '+new Date(r.requested_punched_at).toLocaleString('pt-BR')+'<br>'+esc(r.reason)+(r.review_note?'<br><small>Retorno: '+esc(r.review_note)+'</small>':'')+'</p>').join(''):'<p class="empty">Você ainda não enviou solicitações.</p>');
+}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('ponto-fotos',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const fput=async(id,b)=>{
@@ -789,6 +802,7 @@ async function activate(session){
   $('authmsg').textContent='Carregando seus registros…';
   await loadCloudData();
   cloudReady=true;
+  await loadMyPunchRequests();
   $('auth').hidden=true;
   $('main').style.display='block';
   $('authmsg').textContent='';
@@ -801,7 +815,7 @@ async function activate(session){
   $('authmsg').textContent='Não foi possível carregar os dados. '+(error.message||'Verifique a configuração do banco e tente novamente.');
  }
 }
-function deactivate(){cloudReady=false;currentUser=null;S={punches:[],visits:[]};$('adminLink').hidden=true;$('main').style.display='none';$('auth').hidden=false;$('loginpass').value=''}
+function deactivate(){cloudReady=false;currentUser=null;S={punches:[],visits:[]};$('myRequests').innerHTML='';$('adminLink').hidden=true;$('main').style.display='none';$('auth').hidden=false;$('loginpass').value=''}
 $('loginform').addEventListener('submit',async e=>{
  e.preventDefault();const btn=$('loginbtn');btn.disabled=true;$('authmsg').textContent='Entrando…';
  try{
